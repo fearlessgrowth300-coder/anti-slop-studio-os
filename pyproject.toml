@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "anti-slop-os"
-version = "2.1.0"
+version = "3.0.0"
 description = "Makes AI plan, check and defend videos, motion graphics, scripts, 3D, web pages and marketing before you see them."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -23,6 +23,8 @@ packages = ["connection_ports/sdk/python/anti_slop_os"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "mcp_server" = "anti_slop_os/_studio/mcp_server"
+"experience" = "anti_slop_os/_studio/experience"
+"direction_room" = "anti_slop_os/_studio/direction_room"
 "layer0_creator_memory" = "anti_slop_os/_studio/layer0_creator_memory"
 "feedback_loop" = "anti_slop_os/_studio/feedback_loop"
 "layer1_psychology" = "anti_slop_os/_studio/layer1_psychology"

@@ -1,13 +1,13 @@
 {
   "name": "anti-slop-os",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "Makes AI plan, check and defend videos, motion graphics, scripts, 3D, web pages and marketing before you see them.",
   "type": "module",
   "bin": { "anti-slop-os": "connection_ports/mcp_installer/cli.mjs" },
   "exports": { ".": { "types": "./connection_ports/sdk/node/index.d.ts", "default": "./connection_ports/sdk/node/index.mjs" } },
   "files": [
     "connection_ports/mcp_installer/", "connection_ports/sdk/node/", "connection_ports/sdk/python/anti_slop_os/*.py",
-    "mcp_server/*.py", "mcp_server/requirements.txt", "layer0_creator_memory/", "feedback_loop/", "layer1_psychology/", "veteran_vaults/", "layer3_blueprint_gate/", "layer4_sandboxes/", "layer5_ruthless_critic/",
+    "mcp_server/*.py", "mcp_server/requirements.txt", "experience/", "direction_room/", "layer0_creator_memory/", "feedback_loop/", "layer1_psychology/", "veteran_vaults/", "layer3_blueprint_gate/", "layer4_sandboxes/", "layer5_ruthless_critic/",
     "SKILL.md", "state_machine.json", "PROJECT_INSTRUCTIONS.md", "!**/__pycache__"
   ],
   "engines": { "node": ">=18" },

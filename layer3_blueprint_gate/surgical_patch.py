@@ -22,22 +22,46 @@ class SurgicalPatchError(ValueError):
     pass
 
 
-def enforce_surgical_patch(previous_actions: list[dict], updated_actions: list[dict], flagged_step_ids: list[int]) -> list[dict]:
-    """Refuse a blueprint that changes, adds or removes a step nobody flagged."""
+def enforce_surgical_patch(previous_actions: list[dict], updated_actions: list[dict], flagged_step_ids: list[int], retime: bool = False) -> list[dict]:
+    """Refuse a blueprint that changes, adds or removes a step nobody flagged.
+
+    retime is for re-dos that come from a retention graph. Those often cut a stretch out or add a beat, so the other steps may slide in
+    time. They still have to do the same thing for the same reason.
+    """
     before = {a["step_id"]: a for a in previous_actions}
     after = {a["step_id"]: a for a in updated_actions}
     problems = []
-    if set(before) != set(after):
+    if retime:
+        slide = {"at_seconds", "paragraph"}
+        gone = set(before) - set(after) - set(flagged_step_ids)
+        if gone:
+            problems.append(f"step {sorted(gone)} was not flagged and is gone")
+        if set(before) == set(after) and all(before[s] == after[s] for s in flagged_step_ids if s in before):
+            problems.append(f"none of the flagged steps {flagged_step_ids} changed")
+        before, after = ({s: {k: v for k, v in a.items() if k not in slide} for s, a in steps.items() if s not in flagged_step_ids} for steps in (before, after))
+        flagged_step_ids = []
+    elif set(before) != set(after):
         problems.append(f"steps can't be added or removed during a patch (added {sorted(set(after) - set(before))}, removed {sorted(set(before) - set(after))})")
     for step in sorted(set(before) & set(after)):
         if step not in flagged_step_ids and before[step] != after[step]:
             changed = sorted(k for k in {*before[step], *after[step]} if before[step].get(k) != after[step].get(k))
             problems.append(f"step {step} was not flagged and its {', '.join(changed)} changed")
-    if not problems and all(before[s] == after[s] for s in flagged_step_ids if s in after):
+    if not problems and not retime and all(before[s] == after[s] for s in flagged_step_ids if s in after):
         problems.append(f"none of the flagged steps {flagged_step_ids} changed")
     if problems:
-        raise SurgicalPatchError("SURGICAL LOCK: " + "; ".join(problems) + f". Only change {flagged_step_ids}.")
+        raise SurgicalPatchError("SURGICAL LOCK: " + "; ".join(problems) + (f". Only change {flagged_step_ids}." if flagged_step_ids else ". The other steps may move in time, but not change."))
     return updated_actions
+
+
+def steps_around(actions: list[dict], spans: list[tuple[float, float]]) -> list[int]:
+    """The steps that are on screen or being spoken during any of these stretches of time."""
+    timed = sorted((a for a in actions if isinstance(a.get("at_seconds"), (int, float))), key=lambda a: a["at_seconds"])
+    found = set()
+    for start, end in spans:
+        begun = [a["at_seconds"] for a in timed if a["at_seconds"] <= start]
+        since = max(begun) if begun else 0
+        found |= {a["step_id"] for a in timed if since <= a["at_seconds"] <= end}
+    return sorted(found)
 
 
 def _names(failure: dict) -> dict:

@@ -1,0 +1,232 @@
+{
+ "about": "Patterns the studio measured itself from open data, with the sizes of the samples. They show what tended to happen, not what must. Rebuild them with build_from_data.py.",
+ "opening_lines": {
+  "source": "Upworthy Research Archive (CC BY 4.0): the same story and the same picture, with different words, shown to random visitors",
+  "learned_from": {
+   "experiments": 9608,
+   "times_shown": 156482263
+  },
+  "checked_on": {
+   "experiments": 4062,
+   "times_shown": 66150879
+  },
+  "how_to_read": "Change in clicks compared with the average line in the same experiment, with the other signs held equal. 'Holds up' means it showed the same direction clearly in both halves.",
+  "signs": [
+   {
+    "sign": "Pointing at something not yet shown ('this', 'what she did next')",
+    "change_in_clicks_pct": 7.4,
+    "likely_range": [
+     6.3,
+     8.4
+    ],
+    "in_new_tests_pct": 6.7,
+    "verdict": "holds up"
+   },
+   {
+    "sign": "Ten more words (these were 5 to 25 words long)",
+    "change_in_clicks_pct": 7.4,
+    "likely_range": [
+     5.5,
+     9.4
+    ],
+    "in_new_tests_pct": 7.8,
+    "verdict": "holds up"
+   },
+   {
+    "sign": "Asking them to watch, see or look",
+    "change_in_clicks_pct": 7.0,
+    "likely_range": [
+     5.4,
+     8.6
+    ],
+    "in_new_tests_pct": 5.3,
+    "verdict": "holds up"
+   },
+   {
+    "sign": "A real person in it (she, he, a dad, a kid)",
+    "change_in_clicks_pct": 6.9,
+    "likely_range": [
+     5.4,
+     8.2
+    ],
+    "in_new_tests_pct": 7.2,
+    "verdict": "holds up"
+   },
+   {
+    "sign": "A number in the line",
+    "change_in_clicks_pct": 5.9,
+    "likely_range": [
+     4.3,
+     7.7
+    ],
+    "in_new_tests_pct": 7.4,
+    "verdict": "holds up"
+   },
+   {
+    "sign": "Opening on a person or on 'this'",
+    "change_in_clicks_pct": 5.1,
+    "likely_range": [
+     4.0,
+     6.1
+    ],
+    "in_new_tests_pct": 5.5,
+    "verdict": "holds up"
+   },
+   {
+    "sign": "Being a question",
+    "change_in_clicks_pct": -7.8,
+    "likely_range": [
+     -9.1,
+     -6.5
+    ],
+    "in_new_tests_pct": -9.5,
+    "verdict": "holds up"
+   },
+   {
+    "sign": "An exclamation mark",
+    "change_in_clicks_pct": -7.9,
+    "likely_range": [
+     -11.0,
+     -5.2
+    ],
+    "in_new_tests_pct": -12.3,
+    "verdict": "holds up"
+   },
+   {
+    "sign": "A length of time (a minute, a year)",
+    "change_in_clicks_pct": 4.1,
+    "likely_range": [
+     2.5,
+     6.1
+    ],
+    "in_new_tests_pct": 2.9,
+    "verdict": "not reliable"
+   },
+   {
+    "sign": "Hype words ('amazing', 'incredible')",
+    "change_in_clicks_pct": 3.4,
+    "likely_range": [
+     1.7,
+     5.3
+    ],
+    "in_new_tests_pct": 0.6,
+    "verdict": "not reliable"
+   },
+   {
+    "sign": "Saying 'you'",
+    "change_in_clicks_pct": 1.4,
+    "likely_range": [
+     0.2,
+     2.5
+    ],
+    "in_new_tests_pct": 1.7,
+    "verdict": "not reliable"
+   },
+   {
+    "sign": "Each extra negative word",
+    "change_in_clicks_pct": 1.4,
+    "likely_range": [
+     0.6,
+     2.2
+    ],
+    "in_new_tests_pct": 0.8,
+    "verdict": "not reliable"
+   },
+   {
+    "sign": "A turn ('but', 'until')",
+    "change_in_clicks_pct": -0.1,
+    "likely_range": [
+     -1.3,
+     1.3
+    ],
+    "in_new_tests_pct": 1.2,
+    "verdict": "not reliable"
+   },
+   {
+    "sign": "'I' or 'we'",
+    "change_in_clicks_pct": -0.3,
+    "likely_range": [
+     -1.6,
+     0.9
+    ],
+    "in_new_tests_pct": 0.3,
+    "verdict": "not reliable"
+   },
+   {
+    "sign": "'Why' or 'how'",
+    "change_in_clicks_pct": -2.5,
+    "likely_range": [
+     -3.8,
+     -1.4
+    ],
+    "in_new_tests_pct": -0.9,
+    "verdict": "not reliable"
+   }
+  ],
+  "lesson": "Specific people and things not yet shown win. Questions and exclamation marks lose. Hype words don't reliably help. A pattern everyone copies wears out, so use these to break ties and not to write by formula."
+ },
+ "how_ads_are_built": {
+  "source": "Ads-1k (Tang et al. 2022, BSD-2-Clause): 942 online video ads, cut into 13,096 labelled pieces",
+  "caution": "Mostly Chinese app, game and shop ads. The data says what advertisers did and not what worked, so treat it as the crowd you want to stand out from.",
+  "median_length_s": 31.0,
+  "median_piece_s": 2.3,
+  "most_pieces_between_s": [
+   1.2,
+   3.9
+  ],
+  "open_with_pct": {
+   "story or suspense": 40,
+   "music": 17,
+   "a person talking": 16,
+   "a visual style": 16,
+   "dialogue": 12,
+   "a question": 10,
+   "the brand": 6,
+   "a selling point": 3
+  },
+  "brand_made_clear_by_pct": {
+   "3s": 10,
+   "5s": 14,
+   "10s": 24,
+   "15s": 38,
+   "20s": 50,
+   "30s": 69
+  },
+  "call_to_action_by_pct": {
+   "5s": 7,
+   "15s": 18,
+   "25s": 39
+  },
+  "first_selling_point_median_s": 14.9,
+  "lesson": "The usual ad opens on a little story, starts selling at half time and says who it is near the end. A viewer who leaves at 10 seconds usually has no idea who paid for it."
+ },
+ "long_talks": {
+  "source": "VLE dataset v1 (Bulathwela et al. 2020): numbers taken from 10,322 lecture transcripts with 56 million words, and the watch time of 938,000 viewers",
+  "typical_share_watched_pct": {
+   "up to 3 min": 56,
+   "3-6 min": 37,
+   "6-10 min": 20,
+   "10-20 min": 10,
+   "20-40 min": 6,
+   "40-60 min": 4,
+   "over 60 min": 2
+  },
+  "typical_minutes_watched": {
+   "up to 3 min": 1.4,
+   "3-6 min": 1.5,
+   "6-10 min": 1.6,
+   "10-20 min": 1.6,
+   "20-40 min": 1.6,
+   "40-60 min": 1.8,
+   "over 60 min": 1.7
+  },
+  "links_after_allowing_for_length": {
+   "speaking faster": 0.19,
+   "richer vocabulary": 0.08,
+   "more silence": -0.08,
+   "more 'is' and 'was' verbs": -0.1,
+   "more filler words": -0.1
+  },
+  "lesson": "Making it longer didn't buy more watching. People gave about a minute and a half whatever the length. The links with style are weak, so the topic and the first minute matter more than any trick of wording."
+ }
+}

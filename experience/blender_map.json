@@ -1,0 +1,464 @@
+{
+ "about": "Which Blender feature solves which problem, why, and what goes wrong. Every line of code was run in Blender 5.3 by the studio's test, apart from the ones that start with #. In older versions some names differ.",
+ "map": [
+  {
+   "need": "many copies of one thing over a surface",
+   "reach_for": "Geometry Nodes: Distribute Points on Faces and Instance on Points",
+   "why": "Instances cost almost no memory, and density can be painted",
+   "instead_of": "Copying objects by hand, or old hair particles",
+   "watch_out": "Random rotation and scale look fake without a rule. Thin them out where people walk",
+   "bpy": "bpy.data.node_groups.new('Scatter', 'GeometryNodeTree')",
+   "id": "BM-01"
+  },
+  {
+   "need": "clean manufactured edges that catch light",
+   "reach_for": "Bevel modifier with an angle limit and hardened normals",
+   "why": "Nothing real has a perfectly sharp edge. The bevel is what draws the highlight",
+   "instead_of": "Leaving edges sharp, or subdividing everything",
+   "watch_out": "Apply scale first, or the bevel comes out uneven",
+   "bpy": "m = obj.modifiers.new('Bevel', 'BEVEL'); m.width = 0.004; m.segments = 3; m.limit_method = 'ANGLE'; m.harden_normals = True",
+   "id": "BM-02"
+  },
+  {
+   "need": "smooth surfaces with some hard edges",
+   "reach_for": "Smooth shading by angle, or marked sharp edges",
+   "why": "Keeps flat faces flat with no extra geometry",
+   "instead_of": "The old Auto Smooth checkbox, which was removed in 4.1",
+   "watch_out": "Turn it on per object. Weighted Normal helps after bevels",
+   "bpy": "bpy.ops.object.shade_smooth_by_angle(angle=0.6)",
+   "id": "BM-03"
+  },
+  {
+   "need": "cutting holes and panels in hard surfaces",
+   "reach_for": "Boolean modifier with the cutters in their own collection",
+   "why": "Cuts stay movable until the end",
+   "instead_of": "Cutting by hand too early",
+   "watch_out": "Leaves n-gons. Fine for stills, clean up before subdivision or rigging",
+   "bpy": "m = obj.modifiers.new('Cut', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'",
+   "id": "BM-04"
+  },
+  {
+   "need": "a smooth organic form that stays editable",
+   "reach_for": "Subdivision Surface on a light cage",
+   "why": "Few points to control a smooth shape",
+   "instead_of": "Adding edge loops until it looks smooth",
+   "watch_out": "Add holding loops where it should be firm",
+   "bpy": "m = obj.modifiers.new('Subsurf', 'SUBSURF'); m.levels = 2; m.render_levels = 3",
+   "id": "BM-05"
+  },
+  {
+   "need": "symmetry",
+   "reach_for": "Mirror modifier with clipping",
+   "why": "Half the work, and always matching",
+   "instead_of": "Copy and flip",
+   "watch_out": "Break the symmetry at the end. Perfect symmetry looks lifeless",
+   "bpy": "m = obj.modifiers.new('Mirror', 'MIRROR'); m.use_clip = True",
+   "id": "BM-06"
+  },
+  {
+   "need": "rows, chains and fences",
+   "reach_for": "Array modifier, together with a Curve modifier if it bends",
+   "why": "Change the count at any time",
+   "instead_of": "Duplicating",
+   "watch_out": "Vary a few pieces by hand afterwards",
+   "bpy": "m = obj.modifiers.new('Array', 'ARRAY'); m.count = 8",
+   "id": "BM-07"
+  },
+  {
+   "need": "thin things with thickness, such as paper, shell and sheet metal",
+   "reach_for": "Solidify modifier",
+   "why": "A surface with no thickness looks like a computer game from 2002",
+   "instead_of": "Extruding by hand",
+   "watch_out": "Check the inside corners",
+   "bpy": "m = obj.modifiers.new('Solid', 'SOLIDIFY'); m.thickness = 0.002",
+   "id": "BM-08"
+  },
+  {
+   "need": "skin or armour tight on another surface",
+   "reach_for": "Shrinkwrap modifier",
+   "why": "Follows the body as it changes",
+   "instead_of": "Sculpting by eye",
+   "watch_out": "Keep a small offset or it flickers",
+   "bpy": "m = obj.modifiers.new('Wrap', 'SHRINKWRAP'); m.offset = 0.002",
+   "id": "BM-09"
+  },
+  {
+   "need": "rebuilding a clean mesh over a sculpt",
+   "reach_for": "Shrinkwrap with face snapping, or QuadriFlow for things that don't bend",
+   "why": "Edge loops where the joints bend",
+   "instead_of": "Rigging the raw sculpt",
+   "watch_out": "Automatic remeshing doesn't know where elbows are",
+   "bpy": "obj.data.remesh_voxel_size = 0.02",
+   "id": "BM-10"
+  },
+  {
+   "need": "a fast even mesh for sculpting",
+   "reach_for": "Voxel remesh",
+   "why": "No stretched faces after big changes",
+   "instead_of": "Dynamic topology everywhere",
+   "watch_out": "It destroys UVs and small details",
+   "bpy": "bpy.ops.object.voxel_remesh()",
+   "id": "BM-11"
+  },
+  {
+   "need": "fine sculpted detail on a base mesh",
+   "reach_for": "Multires modifier",
+   "why": "You can go back to the large shapes at any time",
+   "instead_of": "Subdividing for real",
+   "watch_out": "Finish the large shapes before the pores",
+   "bpy": "m = obj.modifiers.new('Multires', 'MULTIRES')",
+   "id": "BM-12"
+  },
+  {
+   "need": "cables, pipes and rails",
+   "reach_for": "A curve with a bevel depth",
+   "why": "Two or three points give a clean cable",
+   "instead_of": "Modelled tubes",
+   "watch_out": "Let gravity show: real cables sag",
+   "bpy": "c = bpy.data.curves.new('Cable', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = 0.01",
+   "id": "BM-13"
+  },
+  {
+   "need": "lettering in 3D",
+   "reach_for": "A text object with a small bevel and a real font",
+   "why": "Stays editable",
+   "instead_of": "Modelling letters",
+   "watch_out": "Fix the letter spacing by eye. The default is loose",
+   "bpy": "t = bpy.data.curves.new('Title', 'FONT'); t.body = 'Hello'; t.extrude = 0.05; t.bevel_depth = 0.004",
+   "id": "BM-14"
+  },
+  {
+   "need": "a believable general surface",
+   "reach_for": "Principled BSDF, starting from roughness",
+   "why": "One shader covers most of the world, with sane energy",
+   "instead_of": "Mixing your own from glossy and diffuse",
+   "watch_out": "Metal is 0 or 1. Values between are for dirt edges",
+   "bpy": "mat = bpy.data.materials.new('Steel'); mat.use_nodes = True; mat.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.35",
+   "id": "BM-15"
+  },
+  {
+   "need": "surface variety with no image",
+   "reach_for": "Noise into a Color Ramp into roughness, at two different scales",
+   "why": "Breaks up the highlight, which is what sells it",
+   "instead_of": "Noise into the colour at full strength",
+   "watch_out": "Keep the range narrow, for example 0.3 to 0.5",
+   "bpy": "n = mat.node_tree.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 6",
+   "id": "BM-16"
+  },
+  {
+   "need": "worn edges and dirt in corners",
+   "reach_for": "Ambient Occlusion or Bevel node as a mask, in Cycles",
+   "why": "The mask follows the form",
+   "instead_of": "Painting every edge",
+   "watch_out": "Slow. Bake it for animation",
+   "bpy": "a = mat.node_tree.nodes.new('ShaderNodeAmbientOcclusion')",
+   "id": "BM-17"
+  },
+  {
+   "need": "one material, many slightly different copies",
+   "reach_for": "Object Info random value",
+   "why": "A forest from a single tree material",
+   "instead_of": "A material for each copy",
+   "watch_out": "Shift hue very little, value more",
+   "bpy": "o = mat.node_tree.nodes.new('ShaderNodeObjectInfo'); o.outputs['Random']",
+   "id": "BM-18"
+  },
+  {
+   "need": "skin, wax, leaves, milk",
+   "reach_for": "Subsurface in the Principled BSDF, at real scale",
+   "why": "Light goes in and comes out softer",
+   "instead_of": "Raising the red in the colour",
+   "watch_out": "The effect depends on size, so use real units",
+   "bpy": "mat.node_tree.nodes['Principled BSDF'].inputs['Subsurface Weight'].default_value = 0.2",
+   "id": "BM-19"
+  },
+  {
+   "need": "lacquer, car paint, varnish, wet things",
+   "reach_for": "Coat in the Principled BSDF",
+   "why": "Two layers of reflection, as in reality",
+   "instead_of": "Lowering roughness until it looks wet",
+   "watch_out": "Needs something bright to reflect",
+   "bpy": "mat.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 0.8",
+   "id": "BM-20"
+  },
+  {
+   "need": "velvet, dust, peach fuzz",
+   "reach_for": "Sheen in the Principled BSDF",
+   "why": "The soft bright rim says 'cloth'",
+   "instead_of": "A rim lamp",
+   "watch_out": "Keep it subtle",
+   "bpy": "mat.node_tree.nodes['Principled BSDF'].inputs['Sheen Weight'].default_value = 0.3",
+   "id": "BM-21"
+  },
+  {
+   "need": "glass and liquid",
+   "reach_for": "Transmission in Cycles, with real thickness",
+   "why": "Refraction needs an inside and an outside",
+   "instead_of": "Transparency",
+   "watch_out": "A glass without a bright and a dark thing to reflect is invisible",
+   "bpy": "mat.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value = 1.0",
+   "id": "BM-22"
+  },
+  {
+   "need": "window light, softbox light",
+   "reach_for": "Area lamp, sized like the real source",
+   "why": "Size against distance decides how soft the shadow is",
+   "instead_of": "A point lamp",
+   "watch_out": "A bigger lamp isn't a brighter one",
+   "bpy": "l = bpy.data.lights.new('Key', 'AREA'); l.energy = 300; l.size = 1.2",
+   "id": "BM-23"
+  },
+  {
+   "need": "sunlight",
+   "reach_for": "Sun lamp with a small angle",
+   "why": "Parallel light, and the angle softens the shadow",
+   "instead_of": "A distant point lamp",
+   "watch_out": "About half a degree is a clear sky. Raise it for haze",
+   "bpy": "l = bpy.data.lights.new('Sun', 'SUN'); l.energy = 3; l.angle = 0.0093",
+   "id": "BM-24"
+  },
+  {
+   "need": "only some objects should get a lamp",
+   "reach_for": "Light linking, in the lamp's Shading settings",
+   "why": "A film trick: a rim that touches only the hero",
+   "instead_of": "Moving walls out of the way",
+   "watch_out": "Keep it believable. Shadows should still agree",
+   "bpy": "lamp = bpy.data.objects.new('Rim', bpy.data.lights.new('Rim', 'AREA')); lamp.light_linking.receiver_collection = bpy.data.collections.new('RimOnly')",
+   "id": "BM-25"
+  },
+  {
+   "need": "reflections and sky light from a real place",
+   "reach_for": "An environment image in the World, turned until it suits",
+   "why": "Real variety in the reflections",
+   "instead_of": "A flat grey world",
+   "watch_out": "Turn it down and add your own key, or it looks like everyone's",
+   "bpy": "w = bpy.data.worlds.new('Sky'); w.use_nodes = True; w.node_tree.nodes.new('ShaderNodeTexEnvironment')",
+   "id": "BM-26"
+  },
+  {
+   "need": "depth in a large scene, light beams",
+   "reach_for": "A volume with very low density, in a box round the scene",
+   "why": "Air separates near from far",
+   "instead_of": "Fading in the edit",
+   "watch_out": "Slow and noisy. Try a mist pass first",
+   "bpy": "v = mat.node_tree.nodes.new('ShaderNodeVolumePrincipled'); v.inputs['Density'].default_value = 0.01",
+   "id": "BM-27"
+  },
+  {
+   "need": "natural contrast and highlights that don't burn",
+   "reach_for": "AgX view transform, set exposure and look before grading",
+   "why": "Bright colours roll off instead of clipping",
+   "instead_of": "Fixing burnt lamps one by one",
+   "watch_out": "Brand colours shift. Use Standard for flat graphics and logos",
+   "bpy": "bpy.context.scene.view_settings.view_transform = 'AgX'; bpy.context.scene.view_settings.exposure = 0.0",
+   "id": "BM-28"
+  },
+  {
+   "need": "a real camera's focus",
+   "reach_for": "Depth of field with a focus object",
+   "why": "Tells the eye where to look",
+   "instead_of": "Blurring in the edit",
+   "watch_out": "f/2.8 on a product at real scale is plenty",
+   "bpy": "c = bpy.data.cameras.new('Cam'); c.lens = 85; c.dof.use_dof = True; c.dof.aperture_fstop = 2.8",
+   "id": "BM-29"
+  },
+  {
+   "need": "a camera that feels held by someone",
+   "reach_for": "Noise modifier on the camera's curves, very low",
+   "why": "Breath without shaking by hand",
+   "instead_of": "Hand-keyed shake",
+   "watch_out": "Low speed, tiny strength, different on each axis",
+   "bpy": "# add an FCurve modifier of type 'NOISE' to the camera's rotation curves",
+   "id": "BM-30"
+  },
+  {
+   "need": "a camera that follows a path",
+   "reach_for": "Follow Path constraint plus Track To an empty",
+   "why": "Position and aim are separate, so you can time each",
+   "instead_of": "Keying position and rotation together",
+   "watch_out": "Ease the empty as well as the path",
+   "bpy": "k = cam.constraints.new('TRACK_TO')",
+   "id": "BM-31"
+  },
+  {
+   "need": "a clean orbit round a product",
+   "reach_for": "Parent the camera to an empty and turn the empty",
+   "why": "The radius stays exact",
+   "instead_of": "Keying a circle",
+   "watch_out": "Use linear for loops only. Otherwise ease in and out",
+   "bpy": "cam.parent = bpy.data.objects.new('Pivot', None)",
+   "id": "BM-32"
+  },
+  {
+   "need": "body movement",
+   "reach_for": "Armature with inverse kinematics for legs, forward kinematics for swinging arms",
+   "why": "Feet stay planted, arms move in arcs",
+   "instead_of": "IK everywhere",
+   "watch_out": "Point the pole targets the right way before animating",
+   "bpy": "bpy.data.armatures.new('Rig')",
+   "id": "BM-33"
+  },
+  {
+   "need": "faces and corrective shapes",
+   "reach_for": "Shape keys, driven by bones",
+   "why": "Exact shapes at exact poses",
+   "instead_of": "Bones for everything",
+   "watch_out": "Build them after the topology is final",
+   "bpy": "obj.shape_key_add(name='Basis'); obj.shape_key_add(name='Smile')",
+   "id": "BM-34"
+  },
+  {
+   "need": "movement that follows other movement",
+   "reach_for": "Drivers",
+   "why": "Wheels turn by the distance travelled, every time",
+   "instead_of": "Keying both",
+   "watch_out": "Keep the expression simple, so others can read it",
+   "bpy": "d = obj.driver_add('rotation_euler', 0); d.driver.expression = 'frame * 0.1'",
+   "id": "BM-35"
+  },
+  {
+   "need": "timing and weight of a movement",
+   "reach_for": "Graph Editor: shape the curves yourself",
+   "why": "The curve is the acting",
+   "instead_of": "Accepting the default ease",
+   "watch_out": "Look at speed, not only position",
+   "bpy": "# set keyframe_points[i].interpolation = 'BEZIER' and move its handles",
+   "id": "BM-36"
+  },
+  {
+   "need": "reusing and mixing actions",
+   "reach_for": "NLA editor",
+   "why": "Walk, plus a wave, plus a breath",
+   "instead_of": "One giant action",
+   "watch_out": "Bake before export to a game",
+   "bpy": "obj.animation_data_create().nla_tracks.new()",
+   "id": "BM-37"
+  },
+  {
+   "need": "things falling and breaking",
+   "reach_for": "Rigid bodies, baked to keyframes",
+   "why": "You can then correct the one bad piece by hand",
+   "instead_of": "Keying hundreds of pieces",
+   "watch_out": "Real scale and applied scale, or it floats",
+   "bpy": "bpy.context.scene.rigidbody_world",
+   "id": "BM-38"
+  },
+  {
+   "need": "cloth",
+   "reach_for": "Cloth simulation on a clean, even mesh",
+   "why": "Folds that nobody can invent",
+   "instead_of": "Sculpted folds in motion",
+   "watch_out": "Start from a relaxed pose and give it frames to settle",
+   "bpy": "m = obj.modifiers.new('Cloth', 'CLOTH'); m.settings.quality = 8",
+   "id": "BM-39"
+  },
+  {
+   "need": "hair and fur",
+   "reach_for": "Hair curves with Geometry Nodes",
+   "why": "Editable groups and real strands",
+   "instead_of": "Old particle hair for new work",
+   "watch_out": "Comb large clumps first, stray hairs last",
+   "bpy": "bpy.data.hair_curves.new('Hair')",
+   "id": "BM-40"
+  },
+  {
+   "need": "noise in the render",
+   "reach_for": "Adaptive sampling plus denoising with albedo and normal passes",
+   "why": "Clean and still detailed",
+   "instead_of": "Doubling the samples again and again",
+   "watch_out": "Denoising smears textures when samples are too low. Look at 100%",
+   "bpy": "s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = 0.02; s.cycles.use_denoising = True",
+   "id": "BM-41"
+  },
+  {
+   "need": "bright dots in the render",
+   "reach_for": "Clamp indirect light, and find the small bright lamp behind it",
+   "why": "Removes the cause and not only the dots",
+   "instead_of": "More samples",
+   "watch_out": "Clamping too low kills lively highlights",
+   "bpy": "bpy.context.scene.cycles.sample_clamp_indirect = 10",
+   "id": "BM-42"
+  },
+  {
+   "need": "slow renders",
+   "reach_for": "Fewer light bounces, instances, and smaller textures far away",
+   "why": "Often three times faster with no visible change",
+   "instead_of": "Buying hardware",
+   "watch_out": "Check glass after lowering transmission bounces",
+   "bpy": "bpy.context.scene.cycles.max_bounces = 8",
+   "id": "BM-43"
+  },
+  {
+   "need": "changing the look after the render",
+   "reach_for": "Passes and Cryptomatte in the compositor",
+   "why": "Change one object's colour with no new render",
+   "instead_of": "Rendering again",
+   "watch_out": "Render to multilayer EXR",
+   "bpy": "bpy.context.view_layer.use_pass_cryptomatte_object = True",
+   "id": "BM-44"
+  },
+  {
+   "need": "an ink or cartoon line",
+   "reach_for": "Line Art on Grease Pencil",
+   "why": "Lines that follow the form and can be edited",
+   "instead_of": "Freestyle for animation",
+   "watch_out": "Vary the thickness, or it looks like a wiring plan",
+   "bpy": "# object type 'GREASEPENCIL' with a Line Art modifier",
+   "id": "BM-45"
+  },
+  {
+   "need": "drawing in 3D space",
+   "reach_for": "Grease Pencil",
+   "why": "2D acting with a 3D camera",
+   "instead_of": "Image planes",
+   "watch_out": "Keep the drawing on ones or twos on purpose",
+   "bpy": "bpy.types.Object.bl_rna.properties['type'].enum_items['GREASEPENCIL']",
+   "id": "BM-46"
+  },
+  {
+   "need": "3D that sits in filmed footage",
+   "reach_for": "Camera tracking, a shadow catcher and an image of the real light",
+   "why": "The shadow is what glues it down",
+   "instead_of": "Placing by eye",
+   "watch_out": "Match grain, blur and black level last",
+   "bpy": "obj.is_shadow_catcher = True",
+   "id": "BM-47"
+  },
+  {
+   "need": "light models for a game",
+   "reach_for": "Bake the detail of a heavy model into a normal map",
+   "why": "Looks like millions of faces with a few thousand",
+   "instead_of": "Exporting the heavy one",
+   "watch_out": "Check with the game's own tangent space",
+   "bpy": "bpy.context.scene.render.bake.use_selected_to_active = True",
+   "id": "BM-48"
+  },
+  {
+   "need": "even textures",
+   "reach_for": "Mark seams where the eye doesn't go, unwrap, check with a grid",
+   "why": "No stretching",
+   "instead_of": "Smart UV on a hero object",
+   "watch_out": "Same texel size on neighbouring objects",
+   "bpy": "bpy.ops.uv.unwrap",
+   "id": "BM-49"
+  },
+  {
+   "need": "reusing assets between files",
+   "reach_for": "Mark as asset, link instead of append",
+   "why": "One fix reaches every shot",
+   "instead_of": "Copying files",
+   "watch_out": "Use a library override to pose a linked character",
+   "bpy": "obj.asset_mark()",
+   "id": "BM-50"
+  },
+  {
+   "need": "long scripts that build a scene",
+   "reach_for": "bpy.data, with named objects and collections",
+   "why": "Works without the mouse and in the background",
+   "instead_of": "bpy.ops in loops, which depend on what is selected",
+   "watch_out": "Set the seed, so you get the same scene twice",
+   "bpy": "bpy.data.collections.new('Set')",
+   "id": "BM-51"
+  }
+ ]
+}

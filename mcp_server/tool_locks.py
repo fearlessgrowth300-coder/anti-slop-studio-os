@@ -111,7 +111,7 @@ def _command_topic(command: str) -> str | None:
 
 
 OWN_TOOLS = {"start_studio_pipeline", "start_new_studio_session", "check_tool_unlock_status", "get_review_result", "gate_1_human_psychology",
-             "log_post_publish_feedback", "save_creator_brand", "gate_2_load_veteran_vault", "gate_3_lock_blueprint", "gate_4_sensory_sandbox", "gate_5_ruthless_critic"}
+             "log_post_publish_feedback", "save_creator_brand", "choose_direction", "look_up_experience", "test_opening_lines", "record_taste", "retention_doctor", "gate_2_load_veteran_vault", "gate_3_lock_blueprint", "gate_4_sensory_sandbox", "gate_5_ruthless_critic"}
 
 
 def tool_topic(tool: str, args: dict, job: dict | None) -> str | None:

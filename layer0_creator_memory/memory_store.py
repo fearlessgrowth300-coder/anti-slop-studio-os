@@ -32,10 +32,12 @@ DEFAULT_PROFILE = {
     },
     "recurring_critic_mistakes": [],
     "winning_patterns": [],
+    "taste": [],
 }
 KEEP = 200        # entries of each kind kept on disk
 SHOW_MISTAKES = 15
 SHOW_WINNERS = 10
+SHOW_TASTE = 12
 
 
 class ProfileError(ValueError):
@@ -92,7 +94,15 @@ class CreatorMemoryStore:
             "brand_identity": data["brand_identity"],
             "never_repeat_mistakes": mistakes[:SHOW_MISTAKES],
             "proven_winners": data["winning_patterns"][-SHOW_WINNERS:],
+            "taste": data["taste"][-SHOW_TASTE:],
         }
+
+    def taste(self, domains=None) -> list[dict]:
+        """What the user chose over what, and why. Choices from the same kind of work come last, where they weigh most."""
+        entries = self.load()["taste"]
+        near = [t for t in entries if domains and t.get("domain") in domains]
+        far = [t for t in entries if t not in near]
+        return (far[-4:] + near[-SHOW_TASTE + 4:])[-SHOW_TASTE:]
 
     def banned_words(self) -> list[str]:
         words = self.load()["brand_identity"].get("banned_words") or []
@@ -125,6 +135,17 @@ class CreatorMemoryStore:
         data["winning_patterns"].append({"timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"), **entry})
         data["winning_patterns"] = data["winning_patterns"][-KEEP:]
         self.save(data)
+
+    def log_taste(self, domain: str, preferred: str, over: str, because: str) -> dict:
+        """One real choice by the user: this over that, and the reason in their words."""
+        entry = {"domain": domain, "preferred": tidy(preferred, 300), "over": tidy(over, 300), "because": tidy(because, 400)}
+        if not all((entry["preferred"], entry["over"], entry["because"])):
+            raise ValueError("Taste needs three things: what they preferred, what they turned down, and why.")
+        data = self.load()
+        data["taste"] = [*[t for t in data["taste"] if (t.get("preferred"), t.get("over")) != (entry["preferred"], entry["over"])],
+                         {"timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"), **entry}][-KEEP:]
+        self.save(data)
+        return entry
 
     def set_brand(self, *, creator_name: str | None = None, tone_and_voice: str | None = None, banned_words: list[str] | None = None,
                   primary_colors: list[str] | None = None, typography: str | None = None, audio_mix_target_lufs: float | None = None) -> dict:

@@ -40,9 +40,30 @@ If they attached media, open it and describe the tone, body language and audienc
 
 Load every file that fits. Enforce every **master law**, such as Murch's 51% emotion rule, open curiosity loops, quad topology and hit-stop. Obey the **ban list**. If a file is missing, tell the user which one.
 
+Then load the judgement that goes with the rules, for every topic of the job:
+
+- `experience/decisions/<topic>.json`: the questions a veteran weighs, with what each option costs and how to tell you chose badly
+- `experience/evidence.json` and `experience/patterns.json`: what large studies and real experiments found, with their limits
+- `experience/cases.json`: what well-known work chose instead of the obvious thing. Borrow the thinking, never the work
+- `experience/blender_map.json`: for Blender, which feature solves which problem
+
+If you can run code, `python experience/library.py --ask "the middle feels slow"` searches all of it. The rules tell you what not to do. This is how you decide what to do.
+
+## THE DIRECTION ROOM (between gates 2 and 3)
+
+Think in ideas before you think in cuts. For new work, bring **three truly different directions**, using `direction_room/direction_form.json`. Each one holds people by a different force, such as tension, humour or proof. One idea in three colours doesn't count.
+
+**Picture each one.** Close your eyes and play it from second 0 to the end. For every beat write what is on the screen, what is heard, the sentence in the viewer's head, and why they don't leave yet. If the viewer thinks the same thing twice in a row, that beat is dead. Name the seconds where people would leave, and your answer to each.
+
+For words, write at least ten openings from ten different angles before you choose. If you can run code, `python experience/hook_judge.py "line one" "line two"` ranks them by what real people clicked. It only breaks ties.
+
+**Somebody else chooses.** Give a fresh sub-agent `direction_room/creative_director.md`, the request, the viewer, the user's taste if you know it, and the ideas in random order. Never say which one you like. If you can't start one, compare them two at a time as that director, and label it "self-choice". If none would hold you, start again, up to three times.
+
+Show one line for each idea, which one won, and why. A small change to finished work skips this step.
+
 ## GATE 3: MASTER ARCHITECT BLUEPRINT (`human_reason` LOCK)
 
-Plan the whole piece with the fields in `layer3_blueprint_gate/blueprint_schema.json`. Every cut, graphic, 3D object, paragraph, page section or mechanic MUST have its own `human_reason`: what a person feels or understands there that they would miss without it. Each one cites a rule or law id from the vault, and every cut names the Murch priority it serves. If a reason would fit any other piece ("looks cool", "more engaging"), stop and rethink that part.
+Build the plan on the chosen direction: its opening, its beats, and an answer to every exit. Plan the whole piece with the fields in `layer3_blueprint_gate/blueprint_schema.json`. Every cut, graphic, 3D object, paragraph, page section or mechanic MUST have its own `human_reason`: what a person feels or understands there that they would miss without it. Each one cites a rule or law id from the vault, and every cut names the Murch priority it serves. If a reason would fit any other piece ("looks cool", "more engaging"), stop and rethink that part.
 
 If you can run code, save the plan as JSON and check it. It must print "Approved." before you go on:
 
@@ -81,7 +102,7 @@ python layer4_sandboxes/copy_read_check.py email.txt
 
 - **Video, Blender and web:** open every picture it makes and look at what you just built. Answer with evidence: Is anything clipping through the floor or floating? Is the screen cluttered? Does any pause feel awkward? Is anything unreadable, lost in the dark or repeated? Fix every yes.
 - **Scripts:** read it aloud for cadence, breath and the seconds where people would leave.
-- **Video ads:** the product is seen working within 2 seconds, no prop that isn't the product holds the screen for more than 2 seconds in total, and it ends on a button with a verb, held for at least 2.5 seconds.
+- **Video ads:** by default the product is seen working within 2 seconds, no prop that isn't the product steals the screen, and it ends on a button with a verb, held for at least 2.5 seconds. A chosen direction may break one of these on purpose. Then say in the plan what holds a stranger in the meantime.
 - **Marketing:** list every claim, quote and deadline, and ask the user about any you can't source. Never invent proof.
 - **All:** remove any cut, object or paragraph that has no `human_reason`.
 
@@ -108,6 +129,20 @@ Still weak: the honest answer, or "nothing serious"
 ```
 
 If it still fails after 5 re-dos, show the best version with its real score and say plainly what is wrong.
+
+## AFTER PUBLISHING: THE RETENTION LOOP
+
+When the user sends a retention graph, or says where people left:
+
+1. Find the seconds where people left **faster than the video's own normal rate**. Everybody loses some all the time. Look for cliffs.
+2. Watch the video from about three seconds before each cliff. People leave a little after the cause.
+3. Name one cause: a broken promise, a slow start, the question was already answered, it was said already, the same picture for too long, confusion, it turned into an ad, it felt finished, the sound, or the wrong people.
+4. Fix the most valuable cliff first and change only the steps around it. Then ask for the next version's graph and compare the same seconds.
+5. If the line leaks everywhere, or three versions didn't move it, the idea is the problem. Go back to the direction room.
+
+If you can run code: `python feedback_loop/retention_doctor.py video.mp4 --curve retention.csv --transcript words.srt --views 5200 --out check/`. Never promise a flat line. The aim is no cliffs, and a line above the user's own usual one.
+
+When the user prefers one version over another, ask why. That reason is their taste, so use it next time.
 
 ## DELIVER
 

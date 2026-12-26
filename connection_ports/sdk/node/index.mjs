@@ -84,8 +84,20 @@ export class Studio {
     return new Studio(openaiStyle(model, "local", baseUrl), { critic: openaiStyle(criticModel, "local", baseUrl), ...options });
   }
 
-  /** Answer one message. Returns { text, passed, problems, redos, scores, path, blueprint, ... }. */
+  /** Answer one message. Returns { text, passed, problems, redos, scores, path, direction, blueprint, ... }. */
   run(message, { media = [], topics = null } = {}) {
+    return this.#engine({ message, media, topics });
+  }
+
+  /**
+   * After publishing: find where viewers leave and why. Send every new version under the same name.
+   * curve: [[second, percent], ...] or the path of a YouTube Studio export. graphImage: a screenshot instead.
+   */
+  retention(piece, { curve = null, graphImage = null, video = null, transcript = null, seconds = null, views = null, whatChanged = "", folder = null } = {}) {
+    return this.#engine({ retention: { piece, curve, graph_image: graphImage, video, transcript, seconds, views, what_changed: whatChanged, folder } });
+  }
+
+  #engine(job) {
     const python = process.env.ANTI_SLOP_PYTHON || venvPython;
     if (!fs.existsSync(python)) throw new StudioError("The engine isn't ready yet. Run this once in the project where you installed the package: npx anti-slop-os setup");
     const source = path.join(PACKAGE_ROOT, "connection_ports", "sdk", "python");
@@ -105,6 +117,7 @@ export class Studio {
         if (m.type === "event") return this.onEvent?.(m.name, m.details);
         if (m.type === "error") return reject(new StudioError(m.message));
         if (m.type === "result") {
+          if (job.retention) return resolve(m.value);
           const { used_studio: usedStudio, ...rest } = m.value;
           return resolve({ ...rest, usedStudio });
         }
@@ -116,7 +129,7 @@ export class Studio {
           send({ id: m.id, error: error?.message || String(error) });
         }
       });
-      send({ message, media, topics, max_redos: this.maxRedos, pass_score: this.passScore ?? null, memory: this.memory, render: Boolean(this.render) });
+      send({ ...job, max_redos: this.maxRedos, pass_score: this.passScore ?? null, memory: this.memory, render: Boolean(this.render) });
     });
   }
 }

@@ -1,6 +1,6 @@
-"""Planner, builder and critic around any model.
+"""Ideas, planner, builder and critic around any model.
 
-Agent A plans, Agent B builds, the eyes look at the result, and Agent C judges. Each is a separate call that sees only what it
+First three different ideas are pictured and a separate director picks one. Then Agent A plans, Agent B builds, the eyes look at the result, and Agent C judges. Each is a separate call that sees only what it
 needs. The critic starts cold: it never gets the plan's reasons, the builder's notes or earlier verdicts. Use run() for the built-in loop, or graph() for the same three agents as a LangGraph graph.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from ._engine import CreatorMemoryStore, interceptor, loopback, rejection_loop, surgical_patch, why_gate
+from ._engine import CreatorMemoryStore, direction_gate, interceptor, loopback, rejection_loop, retention_doctor, surgical_patch, why_gate
 
 Ask = Callable[[str, str, list], str]
 MAX_PLANS = 4
@@ -21,6 +21,8 @@ ORDER = ("viral_script", "marketing_persuasion", "blender_3d", "video_editing", 
 TEXTS = {"viral_script", "marketing_persuasion"}
 RENDERED = {"blender_3d", "video_editing", "motion_graphics"}
 
+THINKER = ("You are the one with the ideas in a creative studio. You think in pictures and seconds, and you never fall in love with the first idea. "
+           "Answer with one JSON object that fits the directions form, and nothing else.")
 PLANNER = ("You are the planner in a creative studio. You decide what gets made and why. You never make it yourself. "
            "Answer with one JSON object that fits the blueprint form, and nothing else.")
 BUILDER = ("You are the builder in a creative studio. A blueprint has been approved. Follow it action by action, obey the vault, and use nothing "
@@ -57,6 +59,7 @@ class Result:
     score: float | None = None                      # the critic's overall score, None if a measured problem stopped it first
     scores: dict[str, float] = field(default_factory=dict)
     assumptions: list[str] = field(default_factory=list)
+    direction: dict | None = None                   # the idea that was chosen, why, and the ones that lost
     blueprint: dict | None = None
     parts: dict[str, "Result"] = field(default_factory=dict)   # one entry per topic, when a job has several
 
@@ -135,6 +138,7 @@ class Studio:
         state = self.open(message, media, topics)
         if state is None:
             return Result(text=self._call(self.ask, "", message, media or []))
+        state.update(self.direct(state))
         state.update(self.plan(state))
         while True:
             state.update(self.build(state))
@@ -173,12 +177,14 @@ class Studio:
 
         flow = StateGraph(Flow)
         flow.add_node("read", read)
+        flow.add_node("director", self.direct)
         flow.add_node("planner", self.plan)
         flow.add_node("builder", self.build)
         flow.add_node("critic", self.judge)
         flow.add_node("finish", lambda state: {"result": self.result(state)})
         flow.add_edge(START, "read")
-        flow.add_conditional_edges("read", lambda s: "answered" if s.get("result") else "plan", {"answered": END, "plan": "planner"})
+        flow.add_conditional_edges("read", lambda s: "answered" if s.get("result") else "plan", {"answered": END, "plan": "director"})
+        flow.add_edge("director", "planner")
         flow.add_edge("planner", "builder")
         flow.add_edge("builder", "critic")
         flow.add_conditional_edges("critic", self.next_step, {"build": "builder", "done": "finish"})
@@ -204,6 +210,65 @@ class Studio:
         self.on_event("job", {"topics": job["topics"]})
         return {"job": job, "index": 0, "drafts": [], "attempts": [], "feedback": "", "patch": None, "parts": {}}
 
+    def direct(self, state: dict) -> dict:
+        """The direction room: three different ideas, each pictured second by second. Someone else picks one."""
+        job = state["job"]
+        if not interceptor.needs_direction(job):
+            return {"job": job}
+        brief = interceptor.full_brief(job, submit="answer with it as one JSON object", then="A separate director chooses between them and never learns which one you prefer.", memory=self.memory, form="directions")
+        brief += f"\n\n<USER_MESSAGE>\n{job['message']}\n</USER_MESSAGE>"
+        problems, last, refused = [], "", ""
+        rounds = tries = 0
+        while tries < MAX_PLANS + direction_gate.MAX_ROUNDS - 1:
+            tries += 1
+            ask = brief + (f"\n\nThe director refused your last set: {refused} Bring three new ideas, not repairs." if refused else "")
+            if problems:
+                ask += f"\n\n<YOUR_LAST_ANSWER>\n{last}\n</YOUR_LAST_ANSWER>\nIt can't go to the director yet. Fix these and answer with the whole form:\n- " + "\n- ".join(problems)
+            last = self._call(self.ask, THINKER, ask, [])
+            try:
+                data = _json_from(last)
+            except ValueError as err:
+                problems = [f"The answer was not valid JSON: {err}"]
+                continue
+            problems = direction_gate.check(data, job["topics"])
+            if problems:
+                self.on_event("directions", {"ready": False, "attempt": tries, "problems": problems})
+                continue
+            rounds += 1
+            taste = self.memory.taste({n for n, t in interceptor.DOMAINS.items() if t in job["topics"]}) if self.memory else []
+            packet, letters = direction_gate.packet([job["message"]], None, data, taste, job["topics"], f"{job['id']}:{rounds}")
+            choice = self._choice(packet, letters, rounds >= direction_gate.MAX_ROUNDS)
+            if choice["refused"]:
+                refused = choice["missing"] or "none of them would hold anyone."
+                self.on_event("directions", {"ready": True, "chosen": None, "missing": refused})
+                continue
+            pick = direction_gate.chosen(data, choice, {"by": "critic", "model": "yours", "call": f"round {rounds}"})
+            self.on_event("directions", {"ready": True, "chosen": pick["direction"]["name"], "because": pick["because"], "instead_of": [o["name"] for o in pick["others"]]})
+            return {"job": {**job, "direction": pick}}
+        raise StudioError("No usable set of ideas came out. Last problems:\n- " + "\n- ".join(problems or [refused]))
+
+    def _choice(self, packet: str, letters: dict, last: bool) -> dict:
+        for _ in range(3):
+            try:
+                return direction_gate.read_choice(self._call(self.critic, direction_gate.DIRECTOR.read_text(encoding="utf-8"), packet, []), letters, last)
+            except (ValueError, TypeError):
+                continue
+        raise StudioError("The director did not give a usable choice in 3 tries.")
+
+    def retention(self, piece: str, curve=None, *, graph_image: str | None = None, video: str | None = None, transcript: str | None = None, seconds: float | None = None,
+                  views: int | None = None, what_changed: str = "", folder: str | None = None) -> dict:
+        """After publishing: find where viewers leave, look at those seconds, and name the cause and the fix. Send each new version under the same name.
+
+        curve is a list of (second, percent), or the path of a YouTube Studio export. folder keeps the rounds, one folder per user.
+        """
+        def ask(system, prompt, images):
+            return self._call(self.eyes, system, prompt, images), {"by": "eyes", "model": "yours"}
+        try:
+            result, pictures = retention_doctor.treat(piece, curve, graph_image, video, transcript, seconds, views, what_changed, ask=ask, log=retention_doctor.RetentionLog(folder) if folder else None, memory=self.memory)
+        except (ValueError, RuntimeError) as err:
+            raise StudioError(str(err)) from None
+        return {**result, "pictures": pictures, "text": retention_doctor.spoken(result)}
+
     def plan(self, state: dict) -> dict:
         """Agent A. Its blueprint has to pass the same gate as in the MCP server."""
         job = state["job"]
@@ -225,9 +290,11 @@ class Studio:
             else:
                 try:
                     why_gate.enforce(blueprint, job)
-                    problems = []
                 except why_gate.WhyGateError as err:
                     problems = err.problems
+                else:
+                    off_course = direction_gate.strays(blueprint, job["direction"]) if job.get("direction") else None
+                    problems = [off_course] if off_course else []
                 if not problems:
                     self._need_render(blueprint["topics"])
                     self.on_event("blueprint", {"approved": True, "attempt": attempt})
@@ -317,7 +384,7 @@ class Studio:
         whole = Result(text=last.text if len(parts) == 1 else "\n\n".join(f"## {name}\n\n{part.text}" for name, part in parts.items()),
                        path=next((p.path for p in reversed(list(parts.values())) if p.path), None), passed=all(p.passed for p in parts.values()),
                        used_studio=True, problems=[x for p in parts.values() for x in p.problems], redos=sum(p.redos for p in parts.values()),
-                       score=min((p.score for p in parts.values() if p.score is not None), default=None), scores=last.scores, assumptions=state["blueprint"]["subtext"].get("assumptions", []), blueprint=state["blueprint"],
+                       score=min((p.score for p in parts.values() if p.score is not None), default=None), scores=last.scores, assumptions=state["blueprint"]["subtext"].get("assumptions", []), blueprint=state["blueprint"], direction=state["job"].get("direction"),
                        parts=parts if len(parts) > 1 else {})
         self.on_event("done", {"passed": whole.passed, "redos": whole.redos})
         return whole
@@ -380,7 +447,7 @@ class Studio:
         for _ in range(3):
             answer = self._call(self.eyes, loopback.SYSTEM, prompt + extra, report["images"])
             try:
-                return loopback.failures(answer, loopback.kind_of(report))
+                return loopback.failures(answer, loopback.kind_of(report), report.get("departures", ()))
             except loopback.LoopbackError as err:
                 extra = f"\n\nAnswer all questions. An earlier answer was refused: {err}"
         raise StudioError("The vision model did not answer the questions in 3 tries. Pass eyes= with a model that can see images.")

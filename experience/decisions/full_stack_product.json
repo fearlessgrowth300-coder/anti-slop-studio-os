@@ -1,0 +1,73 @@
+{"domain": "full_stack_product", "how_to_use": "These are questions, not rules. Answer the ones that matter before choosing a layout or a colour.",
+"decisions": [
+{"id": "WEB-D01", "question": "What is the one thing this page is for?",
+ "look_at": ["Where visitors come from, and what they were just told", "What a good visit ends with"],
+ "options": [
+  {"choose": "One action, repeated in the same words", "when": "Traffic comes from an ad, an email or a launch", "cost": "Other wishes move to other pages"},
+  {"choose": "Help them choose", "when": "There are different kinds of visitor with different needs", "cost": "Two or three doors at most"},
+  {"choose": "Let them use it at once", "when": "The product explains itself faster than words", "cost": "It must work without an account"}],
+ "think": "Ask the owner what they'd keep if the page could have one sentence and one button. Build that. Everything else has to argue its way in.", "tells": ["Three buttons of equal weight on the first screen"], "evidence": ["EV-14"]},
+{"id": "WEB-D02", "question": "Familiar layout, or a surprising one?",
+ "look_at": ["Is the visitor here to get something done or to be moved?", "What the best-known pages of this kind look like"],
+ "options": [
+  {"choose": "Familiar bones, one unforgettable part", "when": "Shops, tools, services", "cost": "The one part must be about the product"},
+  {"choose": "Surprising all through", "when": "Portfolios, campaigns, culture", "cost": "Some people will be lost, so test it"},
+  {"choose": "Completely plain", "when": "Forms, documents, urgent tasks", "cost": "Looks unambitious in a pitch"}],
+ "think": "People judge a page in about 50 milliseconds, and pages that are simple and typical of their kind are liked most. So keep the structure they expect and spend your originality in one place.", "tells": ["The menu needs explaining", "You could swap the logo for a rival's"], "evidence": ["EV-14"]},
+{"id": "WEB-D03", "question": "What do they see before they scroll?",
+ "look_at": ["The question in their head as they land", "The strongest evidence you own"],
+ "options": [
+  {"choose": "The product doing its job", "when": "It can be seen", "cost": "Needs a real screen or photo, not a mock-up"},
+  {"choose": "The result in their life", "when": "The product is invisible or boring", "cost": "Must be specific, not smiling people"},
+  {"choose": "The sentence they'd say themselves", "when": "The problem is sharp and shared", "cost": "The words must be stolen from real customers"}],
+ "think": "The first screen answers three things in this order: is this for me, what do I get, what do I press. A mood picture answers none.", "tells": ["The headline would fit a competitor", "The picture is an abstract gradient"], "evidence": ["EV-14", "EV-07"]},
+{"id": "WEB-D04", "question": "What stops them, and where do we answer it?",
+ "look_at": ["The three questions people really ask before buying", "The exact spot where they hesitate"],
+ "options": [
+  {"choose": "Proof right beside the claim", "when": "The claim is big", "cost": "You need real proof"},
+  {"choose": "Say the bad news first", "when": "Price, limits, wait times", "cost": "Some leave. They'd have left later, angrier"},
+  {"choose": "Remove the risk", "when": "Money or data is asked for", "cost": "The promise has to be kept"}],
+ "think": "A page is a conversation where you can't hear the other side. Write the visitor's half of it down, then answer line by line. That order is your page.", "tells": ["A wall of logos and five-star quotes far away from the price"], "evidence": []},
+{"id": "WEB-D05", "question": "How much goes on one screen?",
+ "look_at": ["How often the person uses it: once, or all day", "What they compare"],
+ "options": [
+  {"choose": "Airy, one thing at a time", "when": "First visits, big decisions, phones", "cost": "More scrolling"},
+  {"choose": "Dense and quiet", "when": "People who work in it for hours", "cost": "Needs strict alignment and very little colour"}],
+ "think": "Empty space isn't quality and density isn't clutter. Clutter is things competing. A dense table with one accent colour can be calm.", "tells": ["A dashboard with four numbers and huge cards"], "evidence": ["EV-14"]},
+{"id": "WEB-D06", "question": "What moves, and why?",
+ "look_at": ["What changed after the person did something"],
+ "options": [
+  {"choose": "Show what their action did", "when": "Always worth it", "cost": "Keep it under about a quarter of a second"},
+  {"choose": "Explain how something works", "when": "The product has a mechanism", "cost": "Must work as a still, too"},
+  {"choose": "Nothing", "when": "It's only there to look alive", "cost": "None"}],
+ "think": "If the motion delays reading, it's charging the visitor for your fun.", "tells": ["Every section fades up on scroll"], "evidence": []},
+{"id": "WEB-D07", "question": "What gives this page its own face?",
+ "look_at": ["The real world of the thing: its tools, packaging, place, people, language", "What every rival does"],
+ "options": [
+  {"choose": "Type", "when": "Words are your strongest material", "cost": "Needs a real typographic choice and good text"},
+  {"choose": "Photographs or drawings made for it", "when": "The thing or the people are worth seeing", "cost": "Time and money, and you can't fake it"},
+  {"choose": "One colour used with nerve", "when": "Budget is small", "cost": "Everything else must be quiet"},
+  {"choose": "A way of behaving", "when": "It's a tool", "cost": "Takes engineering"}],
+ "think": "Taste shows in what you leave out. Take the look from the subject itself, not from other websites. A bakery can take its colours from its own oven.", "tells": ["Purple to blue, rounded cards, three icons"], "evidence": []},
+{"id": "WEB-D08", "question": "What do we ask for, and what do we give first?",
+ "look_at": ["Every field: what happens if it is missing?"],
+ "options": [
+  {"choose": "Give the value, ask later", "when": "The product can show itself", "cost": "Fewer email addresses, better ones"},
+  {"choose": "Ask one thing", "when": "You can't start without it", "cost": "Collect the rest later"},
+  {"choose": "Ask a lot, in steps, and say why", "when": "Insurance, health, money", "cost": "Save progress, always"}],
+ "think": "Every field is a small tax. Someone has to be able to say what it pays for.", "tells": ["A phone number field nobody calls"], "evidence": []},
+{"id": "WEB-D09", "question": "What happens on the worst day?",
+ "look_at": ["Slow network, empty account, wrong input, double click, no JavaScript"],
+ "options": [
+  {"choose": "Keep what they typed and say what to do", "when": "Anything they submit", "cost": "Work nobody sees until it matters"},
+  {"choose": "Show old data and say it's old", "when": "Reading matters more than freshness", "cost": "Label it clearly"},
+  {"choose": "Stop them", "when": "Money or deletion", "cost": "Say why, and how to go on"}],
+ "think": "People don't remember that it broke. They remember whether you left them alone with it.", "tells": ["'Something went wrong'"], "evidence": []},
+{"id": "WEB-D10", "question": "What do we give up for speed?",
+ "look_at": ["The phone and network your real visitors have", "The heaviest three files"],
+ "options": [
+  {"choose": "Text and the main picture first, the rest after", "when": "Nearly always", "cost": "Plan the loading order"},
+  {"choose": "Drop the video or 3D on phones", "when": "It isn't the product", "cost": "Two versions to look after"},
+  {"choose": "Keep it heavy", "when": "It is the product, and you tested it on a cheap phone", "cost": "You'll lose some people"}],
+ "think": "Look at it on a three-year-old phone in the street, not on your screen.", "tells": ["It has only ever been opened on your laptop"], "evidence": []}
+]}

@@ -1,14 +1,15 @@
 # Anti-Slop Studio OS
 
-An MCP server that makes an AI plan, check and defend creative work before you see it. It covers six kinds of work: **video edits**, **motion graphics**, **scripts**, **Blender and 3D**, **web pages and apps**, and **marketing** (ads, emails, sales copy).
+An MCP server that makes an AI think, choose, plan, check and defend creative work before you see it, and learn from how real viewers react afterwards. It covers six kinds of work: **video edits**, **motion graphics**, **scripts**, **Blender and 3D**, **web pages and apps**, and **marketing** (ads, emails, sales copy).
 
-The AI can't go straight from your message to a render. It has to open five gates, in order:
+The AI can't go straight from your message to a render. It has to go through five gates and the direction room, in order:
 
 | Gate | Tool | What opens it |
 |---|---|---|
 | 0. Creator memory | `start_studio_pipeline` | Reads your exact message, and loads your brand, past mistakes and proven winners |
 | 1. Human psychology | `gate_1_human_psychology` | The subtext, the 3-second hook and the boredom risks, each specific to your request |
-| 2. Veteran vault | `gate_2_load_veteran_vault` | The rulebook for every topic of the job is loaded |
+| 2. Veteran vault | `gate_2_load_veteran_vault` | The rulebook and the decision playbook for every topic of the job are loaded |
+| **The direction room** | `choose_direction` | Three different ideas are played through second by second, and a separate director picks one |
 | 3. Blueprint | `gate_3_lock_blueprint` | A `human_reason` for every cut, graphic, object, paragraph and page section. **The making tools unlock here** |
 | 4. Sensory sandbox | `gate_4_sensory_sandbox` | The draft itself is measured, compared with the plan, and looked at by a vision model |
 | 5. Ruthless critic | `gate_5_ruthless_critic` | A separate AI with no memory of the work gives it at least **9.0** |
@@ -16,6 +17,71 @@ The AI can't go straight from your message to a render. It has to open five gate
 A failed draft goes back for up to 5 re-dos, and only the flagged steps may change. If it still fails, you get it with its real score and a plain list of what is wrong. It is never quietly passed.
 
 `check_tool_unlock_status` shows the current gate, `start_new_studio_session` goes back to gate 0, and `get_review_result` collects a slow check.
+
+After you publish, `retention_doctor` takes the audience graph back in and opens the next round.
+
+## How it thinks
+
+Rules stop bad work. They don't make good work. This part is about judgement.
+
+**1. Experience** ([`experience/`](experience/))
+
+| File | What is in it |
+|---|---|
+| [`decisions/`](experience/decisions/) | 66 decisions across the six crafts. For each one: what a veteran looks at, the options, what each option costs, and how to tell that you chose badly |
+| [`evidence.json`](experience/evidence.json) | 15 findings from large studies and from the studio's own measurements, each with its size and its limits |
+| [`patterns.json`](experience/patterns.json) | What moved clicks in 13,670 headline experiments, how 942 real ads are built, and how long people watched 10,322 talks |
+| [`cases.json`](experience/cases.json) | 36 pieces of work, most of them famous: what they chose, and the obvious thing they turned down |
+| [`blender_map.json`](experience/blender_map.json) | 51 problems and the Blender feature that solves each one. The code was run in Blender 5.3 |
+
+The AI gets the parts that fit your request at gate 2, and can ask for more with `look_up_experience`.
+
+**2. The hook judge** ([`hook_judge.py`](experience/hook_judge.py))
+
+It ranks opening lines, titles and subject lines by what real people clicked. It learned from 9,608 experiments and was tested on 4,062 others that it had never seen. When a pair had a clear winner, it named that winner 72% of the time. A coin gets 50%. The data is English news headlines from 2013 to 2015, so it breaks ties and doesn't decide.
+
+```bash
+python experience/hook_judge.py "Is your rent too high?" "My landlord texted me a photo of my own bed"
+```
+
+**3. The direction room** ([`direction_room/`](direction_room/))
+
+Before any plan, the AI brings three different ideas. For every beat it has to say what is seen, what is heard, what the viewer is thinking and why they stay, and it has to name the seconds where people would leave. Code refuses one idea in three colours, ideas that aren't pictured, and beats where the viewer's mind doesn't move.
+
+Then a separate AI compares them two at a time, in random order. It doesn't know which one the maker prefers. It can refuse all of them, up to twice. The plan has to follow the winner. Set `STUDIO_DIRECTIONS=off` in `critic.env` to skip this step.
+
+**4. Your taste**
+
+When you prefer one version over another, tell the AI why. `record_taste` saves it, and the director reads it before choosing. The critic at gate 5 still sees none of it.
+
+## The retention loop
+
+Send the retention graph of a published video back, as a YouTube Studio export, a list of points or a screenshot. [`retention_doctor.py`](feedback_loop/retention_doctor.py) then:
+
+1. finds the seconds where people left faster than that video's own normal rate, and ranks them by how much watching each fix could win back
+2. looks at the frames, cuts, sound and words around each one
+3. has a separate AI name the cause and the fix
+4. opens a re-do of only those steps. The other steps may slide in time, but not change
+5. compares the next version's graph at the same seconds, and remembers which fixes worked and which didn't
+
+If the line leaks everywhere, or three versions didn't move it, it sends you back to the direction room, because then the idea is the problem.
+
+```bash
+python feedback_loop/retention_doctor.py video.mp4 --curve retention.csv --transcript words.srt --views 5200 --out check/
+```
+
+Every curve falls, so nothing can hold it flat at the top. The aim is no cliffs, and a line above your own usual one. From your fourth video of similar length on, it compares you with yourself.
+
+## Teach it with your own transcripts
+
+[`learn.py`](experience/learn.py) reads thousands of transcripts on your own computer and saves only the statistics. Give it results as well, such as views or average percentage viewed, and it finds which habits go together with doing well, then checks each one on material it had set aside. Gate 2 uses what it finds.
+
+```bash
+python experience/learn.py my_transcripts/ --results results.csv --metric avg_viewed --name "my channel"
+python experience/learn.py youtube_commons.parquet --metric view_count --name "youtube commons"   # needs pandas and pyarrow
+```
+
+[YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) has about two million openly licensed videos with transcripts. No transcripts are included in this repo.
 
 ## The Veteran Vaults
 
@@ -68,7 +134,7 @@ These are enforced by code in Port 1 and Port 2, not by asking the AI nicely.
 **2. Eyes and ears** ([`loopback.py`](layer4_sandboxes/loopback.py))
 
 - **Video:** one frame for every second, the first frame after each cut, and a drawing of the sound wave. Videos over two minutes use wider steps, and the report says so.
-- **Video ads:** three extra questions. Is the product seen working within 2 seconds? Does a prop steal the screen? Is there a real button at the end? The plan is refused too if it shows the product late or drops the button early.
+- **Video ads:** three extra questions. Is the product seen working within 2 seconds? Does a prop steal the screen? Is there a real button at the end? These are defaults. A plan may break one on purpose with `specs.departures`, if it says what the viewer wins and what holds them in the meantime.
 - **Blender file:** the shot, a turnaround with a ground-level view, and silhouettes. Objects that sink through the floor are measured and rejected.
 - **Web page:** a real browser opens it at phone and desktop size, measures contrast, type, layout and errors, then cuts the data requests to see whether the page survives.
 - **Live Blender:** after every change, the lock takes a viewport picture and sends it back to the AI with the questions.
@@ -159,7 +225,7 @@ studio = Studio.claude()      # or Studio.openai("model-name"), or Studio.local(
 print(studio.run("Write a 30-second TikTok script about my landlord").text)
 ```
 
-Agent A plans, Agent B builds, the eyes look at the result, and Agent C judges it cold. Each is a separate call. A creative message goes through the full loop. Anything else gets a normal answer.
+First three ideas are pictured and the critic model picks one. Then Agent A plans, Agent B builds, the eyes look at the result, and Agent C judges it cold. Each is a separate call. A creative message goes through the full loop. Anything else gets a normal answer.
 
 ```python
 result = studio.run("...")
@@ -167,7 +233,10 @@ result.passed       # False if it still has problems after every re-do
 result.problems     # what is still wrong
 result.score        # the critic's overall score. 9.0 is needed, or set pass_score=
 result.redos, result.scores, result.assumptions, result.blueprint
+result.direction    # the idea that won, why, and the ones that lost
 ```
+
+After publishing, `studio.retention("My video", "retention.csv", video="v1.mp4", views=5200)` returns the drops, their causes and the fixes. Send the next version under the same name. `rank_opening_lines([...])` is the hook judge.
 
 Any model works, because a model is only a function:
 
@@ -207,7 +276,7 @@ const studio = Studio.claude();      // or Studio.openai({ model }), or Studio.l
 console.log((await studio.run("Write a 30-second TikTok script about my landlord")).text);
 ```
 
-**Cost:** one creative message uses at least three model calls, and up to about 16 for a script if every plan and draft is rejected. 3D and video can use about 22, because each draft is also looked at. Lower it with `max_redos` and `pass_score` in Python, or `maxRedos` and `passScore` in Node. `claude` and `openai` use your own API key.
+**Cost:** one creative message uses at least five model calls, and up to about 25 for a script if every idea, plan and draft is rejected. 3D and video can use about 31, because each draft is also looked at. Lower it with `max_redos` and `pass_score` in Python, or `maxRedos` and `passScore` in Node. `claude` and `openai` use your own API key.
 
 ## Port 3: web chatbots and skills
 
@@ -278,6 +347,9 @@ The rulebooks are plain JSON in `veteran_vaults/`. Change a rule, a limit or a b
 
 - The marketing check lists claims, quotes and deadlines. It can't know whether they are true, so you have to confirm them.
 - The web check covers contrast and layout. It is not a full accessibility or security audit.
+- The experience files are written knowledge and measured patterns. They sharpen the choices, but they can't promise that a piece performs or beats a good human.
+- The hook judge, the ad patterns and the lecture data each come from one kind of source. Your own numbers are worth more, so feed them in.
+- The case library explains why things worked in the studio's own view. Nobody can measure that afterwards.
 - One published result is a clue, not proof. The memory keeps the numbers so you can judge.
 - Script timing and drop-off points are estimates from the text, in English only. They are not audience data.
 - The Why-Gate catches empty and copied reasons. A reason can still be specific and wrong, which is the critic's job to notice.
@@ -285,6 +357,13 @@ The rulebooks are plain JSON in `veteran_vaults/`. Change a rule, a limit or a b
 - Cuts between two very similar shots can go undetected. A planned cut that wasn't found is reported as a warning.
 - Floor clipping is measured against the largest flat, level surface. On uneven ground, only the vision model checks it.
 - Tone signals are found by pattern matching. They are hints for the AI to check.
+
+## Data and credits
+
+- Hook judge and headline patterns: [Upworthy Research Archive](https://doi.org/10.1038/s41597-021-00934-7) by Matias, Munger, Le Quere and Ebersole, CC BY 4.0. Only word weights and averages are included. Tests from June 2013 to January 2014 were left out because of a known fault in how visitors were split.
+- Ad patterns: [Ads-1k](https://arxiv.org/abs/2209.12164) by Tang and others, BSD-2-Clause. Only counts are included.
+- Talks: [VLE dataset](https://arxiv.org/abs/2011.02273) by Bulathwela and others. Only averages are included.
+- The studies in `evidence.json` are named there, in the studio's own words.
 
 ## Files
 
@@ -300,7 +379,19 @@ anti-slop-studio-os/
 │   └── requirements.txt
 ├── layer0_creator_memory/       # Gate 0
 │   └── memory_store.py
+├── experience/                  # Gate 2: how to decide
+│   ├── decisions/               # One playbook per craft
+│   ├── evidence.json, patterns.json, cases.json, blender_map.json
+│   ├── library.py               # Finds the parts that fit a question
+│   ├── hook_judge.py, hook_judge.json
+│   ├── learn.py                 # Learns from your own transcripts
+│   └── build_from_data.py       # Rebuilds the numbers from the open data
+├── direction_room/              # Between gates 2 and 3
+│   ├── direction_form.json
+│   ├── creative_director.md
+│   └── direction_gate.py
 ├── feedback_loop/
+│   ├── retention_doctor.py      # The graph goes in, the re-do comes out
 │   └── retention_ingestor.py    # Real results become memory
 ├── veteran_vaults/              # Gate 2
 │   ├── video_editing_pro.json

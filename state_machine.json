@@ -1,12 +1,14 @@
 {
   "name": "anti-slop-studio-os",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "purpose": "The order of work for every message. A state may only be left through one of its exits.",
   "laws": {
     "why_gate": "Every cut, object and paragraph has its own specific human_reason. Anything made without one is rejected.",
     "loopback": "Pictures and the sound wave of the work are looked at, and every question is answered with evidence, before anyone judges it.",
     "cold_critic": "The critic is a fresh agent that never sees the plan's reasons, the maker's notes or earlier verdicts. If that isn't possible, the result is labelled self-review.",
-    "surgical_patch": "After a rejection, only the flagged steps may change. Every other step comes back exactly as it was. A flaw about the whole piece opens every step."
+    "surgical_patch": "After a rejection, only the flagged steps may change. Every other step comes back exactly as it was. A flaw about the whole piece opens every step.",
+    "taste": "No idea is made because it was the first one. Three are pictured, and somebody else chooses.",
+    "defaults": "Numbers in the vaults are defaults. A chosen direction may break one on purpose, if the plan says what the viewer wins and what holds them meanwhile."
   },
   "start": "READ_MESSAGE",
   "max_redos": 5,
@@ -18,6 +20,10 @@
         {
           "when": "Nothing is being made",
           "go": "ANSWER_NORMALLY"
+        },
+        {
+          "when": "The user sends a retention graph, or says where viewers left",
+          "go": "RETENTION"
         },
         {
           "when": "Something is being made or changed",
@@ -98,13 +104,60 @@
       "do": "Load every vault that fits. Captions and posts use viral_script. Ads, emails and sales copy use marketing_persuasion. Enforce every law and obey the ban list.",
       "exits": [
         {
-          "when": "Rules, limits and ban-list are loaded",
+          "when": "Rules, limits, ban list and decision playbooks are loaded, and this is new work",
+          "go": "DIRECTIONS"
+        },
+        {
+          "when": "They're loaded, and this is only a change to finished work",
           "go": "BLUEPRINT"
+        }
+      ],
+      "read_playbooks": {
+        "video_editing": "experience/decisions/video_editing.json",
+        "motion_graphics": "experience/decisions/motion_graphics.json",
+        "viral_script": "experience/decisions/viral_script.json",
+        "blender_3d": "experience/decisions/blender_3d.json",
+        "full_stack_product": "experience/decisions/full_stack_product.json",
+        "marketing_persuasion": "experience/decisions/marketing_persuasion.json"
+      },
+      "also_read": [
+        "experience/evidence.json",
+        "experience/cases.json",
+        "experience/patterns.json",
+        "experience/blender_map.json for Blender"
+      ]
+    },
+    "DIRECTIONS": {
+      "gate_name": "The direction room",
+      "read": [
+        "direction_room/direction_form.json",
+        "direction_room/creative_director.md"
+      ],
+      "do": "Think in ideas before cuts. Bring three truly different ideas. Play each one in your head from second 0 to the end: what is seen, what is heard, what the viewer thinks, why they stay, and where they would leave.",
+      "gate": [
+        "Each idea holds people by a different force",
+        "No two open the same way or tell the same story",
+        "Every beat moves the viewer's mind. The same thought twice in a row is a dead beat",
+        "Each idea names the seconds where people would leave, with an answer",
+        "Each idea makes at least three decisions from the playbooks, and says what was given up"
+      ],
+      "chosen_by": "A fresh sub-agent with creative_director.md, the request, the viewer, the user's taste and the ideas in random order. It compares them two at a time. If that isn't possible, choose yourself in the same way and label it self-choice.",
+      "never": "Tell the director which one you prefer or argue for one.",
+      "max_rounds": 3,
+      "exits": [
+        {
+          "when": "One idea was chosen",
+          "go": "BLUEPRINT"
+        },
+        {
+          "when": "The director refuses them all and rounds are left",
+          "go": "DIRECTIONS"
         }
       ]
     },
     "BLUEPRINT": {
       "gate": [
+        "It opens the way the chosen direction does, and answers each second at which the director would have left",
         "At least three actions, and one for every cut, main graphic, 3D object, paragraph and page section",
         "Each has its own human_reason: what a person feels or understands there that they would miss without it",
         "No reason that would fit any piece, such as 'looks cool' or 'more engaging'",
@@ -258,6 +311,26 @@
       "exits": [
         {
           "when": "Shown",
+          "go": "END"
+        }
+      ]
+    },
+    "RETENTION": {
+      "gate_name": "The retention doctor",
+      "do": "Find the seconds where people left faster than normal. Look at the video a few seconds before each one, name the cause, and fix that. A curve always falls, so the aim is no cliffs and a line above the user's own usual one.",
+      "run_if_possible": "python feedback_loop/retention_doctor.py VIDEO --curve GRAPH --transcript WORDS --views N --out DIR",
+      "never": "Make up points of a graph, or promise a flat line.",
+      "exits": [
+        {
+          "when": "There are drops to fix",
+          "go": "REDO"
+        },
+        {
+          "when": "It leaks everywhere, or three versions didn't move it",
+          "go": "DIRECTIONS"
+        },
+        {
+          "when": "No cliffs are left",
           "go": "END"
         }
       ]

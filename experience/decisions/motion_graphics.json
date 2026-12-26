@@ -1,0 +1,66 @@
+{"domain": "motion_graphics", "how_to_use": "These are questions, not rules. Answer the ones that matter here before you pick a style.",
+"decisions": [
+{"id": "MG-D01", "question": "What must be understood because it moves?",
+ "look_at": ["Would a still frame say the same thing?", "Is it a change, a cause, a comparison or a feeling?"],
+ "options": [
+  {"choose": "Show a change", "when": "Before and after, growth, time", "cost": "Both states must be readable"},
+  {"choose": "Show a cause", "when": "One thing makes another happen", "cost": "The link must be visible, not implied by timing alone"},
+  {"choose": "Direct the eye", "when": "There is an order in which things should be read", "cost": "Everything else must hold still"},
+  {"choose": "Don't move it", "when": "The still frame already works", "cost": "Your pride"}],
+ "think": "Movement is a verb. If you can't name the verb (pushes, hides, becomes, collapses), it's decoration.", "tells": ["Everything fades and slides in, and nothing does anything"], "evidence": []},
+{"id": "MG-D02", "question": "Where is the eye now, and where should it be next?",
+ "look_at": ["The position of the last thing that moved", "How far the eye has to travel, and how long it gets"],
+ "options": [
+  {"choose": "Start the next thing where the last one ended", "when": "Fast sequences", "cost": "Limits the layout"},
+  {"choose": "Lead it with a moving object", "when": "The next thing is far away", "cost": "The object needs a reason"},
+  {"choose": "Empty the frame, then place one thing", "when": "A line that must be remembered", "cost": "Uses time"}],
+ "think": "Draw the path of the eye as one line across the storyboard. Where the line jumps, the viewer is searching and not reading.", "tells": ["Two things enter at once on opposite sides"], "evidence": []},
+{"id": "MG-D03", "question": "What character does the movement have?",
+ "look_at": ["If this brand walked into a room, how would it move?", "The weight and material of the thing"],
+ "options": [
+  {"choose": "Heavy and certain", "when": "Trust, luxury, machines. Slow start, long settle, no bounce", "cost": "Dull if everything does it"},
+  {"choose": "Quick and precise", "when": "Tools and technology. Fast arrival, tiny or no overshoot", "cost": "Cold without one warm moment"},
+  {"choose": "Loose and alive", "when": "Food, play, people. Overshoot, squash, uneven timing", "cost": "Childish if the message is serious"}],
+ "think": "Choose one personality and write it down as numbers: how long, which curve, how much overshoot. Then break it once, on the thing that matters.", "tells": ["The default ease is on every key"], "evidence": []},
+{"id": "MG-D04", "question": "One hero, or a system of many parts?",
+ "look_at": ["What people should remember tomorrow", "How many frames you can make well"],
+ "options": [
+  {"choose": "One object that transforms", "when": "There is a single idea to carry", "cost": "The design must survive every state"},
+  {"choose": "A kit of parts with one rule", "when": "A series, a data story, a brand", "cost": "Needs a grid and discipline"},
+  {"choose": "A real, filmed thing with graphics around it", "when": "Trust matters or the product is physical", "cost": "Tracking and light must match"}],
+ "think": "An object that isn't the subject and isn't a clear picture of the idea steals the screen. If someone asks 'what was that cube?', the cube won and you lost.", "tells": ["A generic shiny 3D shape in the centre"], "evidence": ["EV-15"]},
+{"id": "MG-D05", "question": "Should the words perform, or sit still and be read?",
+ "look_at": ["Words per second against how fast people read", "Whether the tone of the line can be seen"],
+ "options": [
+  {"choose": "Still, on screen long enough to read twice", "when": "A fact, a price, a promise", "cost": "The frame around it must be good"},
+  {"choose": "Move the one word that turns the meaning", "when": "There is a twist or a stress in the line", "cost": "Only one word per line"},
+  {"choose": "Type as the whole picture", "when": "The voice is strong and there is no footage", "cost": "Tiring after about 20 seconds"}],
+ "think": "Animate meaning, not letters. If the word 'fell' falls, that's a pun. If the line loses the word it is about, that's an idea.", "tells": ["Each word pops in with the same bounce"], "evidence": []},
+{"id": "MG-D06", "question": "How do we get from one idea to the next?",
+ "look_at": ["What the two frames share: a shape, a position, a direction, a colour"],
+ "options": [
+  {"choose": "Hard cut", "when": "The ideas contrast, or the pace is high", "cost": "The two frames must each be strong"},
+  {"choose": "One shape becomes another", "when": "The second idea grows out of the first", "cost": "Time to build, and only worth it when the link is true"},
+  {"choose": "The camera moves on", "when": "They are places in one world", "cost": "You need the world"}],
+ "think": "A transition is a sentence that says 'because', 'but' or 'meanwhile'. Pick the word first.", "tells": ["The transition is the most memorable part"], "evidence": []},
+{"id": "MG-D07", "question": "Flat, 3D or by hand?",
+ "look_at": ["Does depth or material carry meaning?", "How long the look will be fresh", "What you can finish well in the time"],
+ "options": [
+  {"choose": "Flat", "when": "Ideas, data, interfaces", "cost": "Looks like everyone's unless the shapes are yours"},
+  {"choose": "3D", "when": "An object, a material or a space is the subject", "cost": "Bad light shows at once"},
+  {"choose": "Hand-made texture or stop-motion timing", "when": "Warmth, craft, humour", "cost": "Slow, and faking it is obvious"}],
+ "think": "Choose what the idea needs and what you can do well. A finished simple piece beats an unfinished ambitious one.", "tells": ["3D because it looks expensive"], "evidence": []},
+{"id": "MG-D08", "question": "What does each movement sound like?",
+ "look_at": ["The three or four movements that matter", "The gaps between them"],
+ "options": [
+  {"choose": "Design sound first, animate to it", "when": "Rhythm carries the piece", "cost": "Late changes hurt"},
+  {"choose": "Sound only on the important movements", "when": "There is a voice", "cost": "Needs restraint"},
+  {"choose": "Silence, then one sound", "when": "There is a reveal", "cost": "Works once"}],
+ "think": "Sound tells the eye how heavy a thing is. A light tick on a big object makes it look like cardboard.", "tells": ["A whoosh on every entrance"], "evidence": []},
+{"id": "MG-D09", "question": "What is the frame people will remember, and does it last?",
+ "look_at": ["The one still you would put on a poster", "How long it stays"],
+ "options": [
+  {"choose": "Build to it and stop", "when": "Almost always", "cost": "Everything after it goes"},
+  {"choose": "Open with it", "when": "It's a feed and it reads in half a second", "cost": "The rest must add, not repeat"}],
+ "think": "Design that frame first. Then the animation is only the question of how we arrive there and how we leave.", "tells": ["You can't pick one frame"], "evidence": []}
+]}

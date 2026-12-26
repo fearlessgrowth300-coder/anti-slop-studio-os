@@ -1,0 +1,474 @@
+{
+ "about": "Decisions behind well-known work, in the studio's own words. Borrow the thinking and never the work itself: no copied shots, lines, characters or logos. Why something worked is an interpretation, not a measurement.",
+ "cases": [
+  {
+   "id": "CASE-01",
+   "work": "Volkswagen, 'Think Small'",
+   "year": 1959,
+   "domains": [
+    "marketing",
+    "web"
+   ],
+   "decision": "A tiny car in a sea of white, and a headline that admits the car is small",
+   "obvious_choice": "A large, glamorous car with a happy family, like every other car ad then",
+   "why_it_worked": "It said out loud what doubters were thinking, so they believed the rest. The empty space did the shouting",
+   "borrow": "Own the weakness first, then turn it into the reason to buy"
+  },
+  {
+   "id": "CASE-02",
+   "work": "Avis, 'We try harder'",
+   "year": 1962,
+   "domains": [
+    "marketing"
+   ],
+   "decision": "Admitting it was only number two",
+   "obvious_choice": "Claiming to be the best",
+   "why_it_worked": "Second place explained why service would be better. The claim had a reason inside it",
+   "borrow": "A promise is stronger when the reader can see why you'd have to keep it"
+  },
+  {
+   "id": "CASE-03",
+   "work": "Apple, '1984'",
+   "year": 1984,
+   "domains": [
+    "marketing",
+    "video"
+   ],
+   "decision": "A film about conformity that never shows the computer",
+   "obvious_choice": "A list of what the machine can do",
+   "why_it_worked": "It sold which side you're on. It worked once, for a launch the news would talk about",
+   "borrow": "Leave the product out only when the idea is big enough and people will hear the name elsewhere"
+  },
+  {
+   "id": "CASE-04",
+   "work": "Nike, 'Just Do It' with an 80-year-old runner",
+   "year": 1988,
+   "domains": [
+    "marketing",
+    "video"
+   ],
+   "decision": "An old man jogging over a bridge, joking about his teeth",
+   "obvious_choice": "A champion winning",
+   "why_it_worked": "Anyone could see themselves in it, and the humour kept it from preaching",
+   "borrow": "Show the person who makes the viewer's excuse look small"
+  },
+  {
+   "id": "CASE-05",
+   "work": "Guinness, 'Surfer'",
+   "year": 1999,
+   "domains": [
+    "marketing",
+    "video"
+   ],
+   "decision": "Making the wait the subject, with a long still face before a violent wave",
+   "obvious_choice": "A cold pint and happy friends",
+   "why_it_worked": "The beer takes long to pour, and the film made waiting feel heroic",
+   "borrow": "Turn the product's drawback into the feeling of the piece"
+  },
+  {
+   "id": "CASE-06",
+   "work": "Honda, 'Cog'",
+   "year": 2003,
+   "domains": [
+    "marketing",
+    "video",
+    "motion"
+   ],
+   "decision": "A chain reaction built from the parts of one car, with nothing explained",
+   "obvious_choice": "Driving shots on a mountain road",
+   "why_it_worked": "You watch to see whether it will fail, and the precision is the message",
+   "borrow": "A process that might fail holds attention better than a finished result"
+  },
+  {
+   "id": "CASE-07",
+   "work": "Sony Bravia, 'Balls'",
+   "year": 2005,
+   "domains": [
+    "marketing",
+    "video"
+   ],
+   "decision": "Dropping real coloured balls down real San Francisco streets",
+   "obvious_choice": "Computer-made colours exploding from a screen",
+   "why_it_worked": "You can feel that it happened. Small accidents, such as a frog jumping out, prove it",
+   "borrow": "When something can be done for real, the imperfections are the proof"
+  },
+  {
+   "id": "CASE-08",
+   "work": "Blendtec, 'Will It Blend?'",
+   "year": 2006,
+   "domains": [
+    "marketing",
+    "video"
+   ],
+   "decision": "Putting things in the blender that should break it",
+   "obvious_choice": "A chef making a smoothie",
+   "why_it_worked": "The product is in danger every time, and the test is the entertainment",
+   "borrow": "Look for a demonstration in which your product could lose"
+  },
+  {
+   "id": "CASE-09",
+   "work": "Cadbury, 'Gorilla'",
+   "year": 2007,
+   "domains": [
+    "marketing",
+    "video"
+   ],
+   "decision": "A long wait on a gorilla's face before it plays the drums. No chocolate until the end",
+   "obvious_choice": "People enjoying chocolate",
+   "why_it_worked": "It gave the feeling and didn't describe it. The brand was already known to everyone",
+   "borrow": "A famous brand can afford to give a pure feeling. A new one usually can't"
+  },
+  {
+   "id": "CASE-10",
+   "work": "Dropbox's first demo video",
+   "year": 2008,
+   "domains": [
+    "marketing",
+    "web",
+    "video"
+   ],
+   "decision": "A plain screen recording aimed at one community, full of their private jokes",
+   "obvious_choice": "A polished film for everyone",
+   "why_it_worked": "It showed the thing working and spoke like one of them",
+   "borrow": "For software, show the real screen doing the thing, for the people who feel the pain most"
+  },
+  {
+   "id": "CASE-11",
+   "work": "Google, 'Parisian Love'",
+   "year": 2010,
+   "domains": [
+    "marketing",
+    "video",
+    "script"
+   ],
+   "decision": "A love story told only through what someone types into a search box",
+   "obvious_choice": "People smiling at laptops",
+   "why_it_worked": "The product isn't in the story. The product is the way the story is told",
+   "borrow": "Let the interface be the narrator"
+  },
+  {
+   "id": "CASE-12",
+   "work": "Old Spice, 'The Man Your Man Could Smell Like'",
+   "year": 2010,
+   "domains": [
+    "marketing",
+    "video",
+    "script"
+   ],
+   "decision": "Speaking to women, in what looks like one unbroken shot with impossible changes",
+   "obvious_choice": "A tough man speaking to men",
+   "why_it_worked": "It spoke to the person who often does the buying, and every few seconds gave you a new surprise",
+   "borrow": "Ask who really decides. Then never let one idea last long enough to be predicted"
+  },
+  {
+   "id": "CASE-13",
+   "work": "Snickers, 'You're not you when you're hungry'",
+   "year": 2010,
+   "domains": [
+    "marketing",
+    "video"
+   ],
+   "decision": "Turning a hungry person into someone else entirely",
+   "obvious_choice": "A satisfied person chewing",
+   "why_it_worked": "One human truth, shown as a picture, that can be told a hundred ways",
+   "borrow": "Find the moment before people need you, and exaggerate that"
+  },
+  {
+   "id": "CASE-14",
+   "work": "Dollar Shave Club launch video",
+   "year": 2012,
+   "domains": [
+    "marketing",
+    "video",
+    "script"
+   ],
+   "decision": "The founder walks through a warehouse, telling jokes with a straight face",
+   "obvious_choice": "A shaving advert with a razor in slow motion",
+   "why_it_worked": "The low budget proved the point: you don't pay for fuss. Each joke also carried a selling point",
+   "borrow": "Make the lack of money part of the argument"
+  },
+  {
+   "id": "CASE-15",
+   "work": "Metro Trains, 'Dumb Ways to Die'",
+   "year": 2012,
+   "domains": [
+    "marketing",
+    "motion",
+    "script"
+   ],
+   "decision": "A cheerful song about silly deaths, with train safety as the last and silliest",
+   "obvious_choice": "A frightening warning",
+   "why_it_worked": "People share what amuses them, and the lesson arrives as a punchline",
+   "borrow": "A dull message can travel inside something people want to pass on"
+  },
+  {
+   "id": "CASE-16",
+   "work": "Volvo Trucks, 'The Epic Split'",
+   "year": 2013,
+   "domains": [
+    "marketing",
+    "video"
+   ],
+   "decision": "One slow shot: a man stands between two reversing trucks as they drift apart",
+   "obvious_choice": "Diagrams of the steering system",
+   "why_it_worked": "A technical claim became a thing you hold your breath for. Calm music made it stronger",
+   "borrow": "Turn the specification into a risk that a person takes"
+  },
+  {
+   "id": "CASE-17",
+   "work": "Dove, 'Real Beauty Sketches'",
+   "year": 2013,
+   "domains": [
+    "marketing",
+    "video"
+   ],
+   "decision": "An artist draws women as they describe themselves, then as strangers describe them",
+   "obvious_choice": "Beautiful women with good skin",
+   "why_it_worked": "The proof is a picture you compare for yourself, and nobody has to say the message",
+   "borrow": "Let the viewer do the last step of the sum"
+  },
+  {
+   "id": "CASE-18",
+   "work": "Apple, 'Shot on iPhone'",
+   "year": 2015,
+   "domains": [
+    "marketing"
+   ],
+   "decision": "Hanging up photos taken by ordinary users",
+   "obvious_choice": "Listing camera numbers",
+   "why_it_worked": "The result is the evidence, and everyone thinks 'I could do that'",
+   "borrow": "Show what customers made with it, not what you made of it"
+  },
+  {
+   "id": "CASE-19",
+   "work": "Psycho, the shower scene",
+   "year": 1960,
+   "domains": [
+    "video"
+   ],
+   "decision": "Dozens of shots in under a minute, and the knife is hardly ever seen to touch",
+   "obvious_choice": "One wide shot of the attack",
+   "why_it_worked": "The viewer's mind builds the violence out of pieces and sound",
+   "borrow": "Give the pieces and let them build the whole"
+  },
+  {
+   "id": "CASE-20",
+   "work": "Lawrence of Arabia, the match",
+   "year": 1962,
+   "domains": [
+    "video",
+    "motion"
+   ],
+   "decision": "Cutting straight from a blown-out match to the desert sun",
+   "obvious_choice": "A slow dissolve, which had been planned",
+   "why_it_worked": "Two ideas touch with no explanation, and the size of the jump is the thrill",
+   "borrow": "A plain cut between two related things beats a pretty transition"
+  },
+  {
+   "id": "CASE-21",
+   "work": "2001: A Space Odyssey, bone to spacecraft",
+   "year": 1968,
+   "domains": [
+    "video",
+    "motion"
+   ],
+   "decision": "Skipping millions of years in one cut on a matching shape",
+   "obvious_choice": "A title that says how much time has passed",
+   "why_it_worked": "The shape says 'tool', so the idea needs no words",
+   "borrow": "Find the shape two moments share"
+  },
+  {
+   "id": "CASE-22",
+   "work": "Jaws",
+   "year": 1975,
+   "domains": [
+    "video",
+    "blender",
+    "script"
+   ],
+   "decision": "Hiding the shark for most of the film, partly because the mechanical one kept failing",
+   "obvious_choice": "Showing the monster early",
+   "why_it_worked": "What we imagine is worse, and the yellow barrels are enough to scare us",
+   "borrow": "When you can't show it well, show what it does"
+  },
+  {
+   "id": "CASE-23",
+   "work": "The Godfather, the baptism",
+   "year": 1972,
+   "domains": [
+    "video",
+    "script"
+   ],
+   "decision": "Cutting between a christening and a series of murders",
+   "obvious_choice": "Showing the two one after the other",
+   "why_it_worked": "Each side changes the meaning of the other, and the lie is audible",
+   "borrow": "Put two true things side by side and say nothing"
+  },
+  {
+   "id": "CASE-24",
+   "work": "Se7en, the opening titles",
+   "year": 1995,
+   "domains": [
+    "motion"
+   ],
+   "decision": "Scratched, shaking lettering made by the killer's own hands",
+   "obvious_choice": "Clean names over a view of the city",
+   "why_it_worked": "We meet the villain before the film does, through texture and rhythm",
+   "borrow": "Titles can carry character and not only names"
+  },
+  {
+   "id": "CASE-25",
+   "work": "Up, the marriage montage",
+   "year": 2009,
+   "domains": [
+    "video",
+    "blender",
+    "script"
+   ],
+   "decision": "A whole life in about four minutes, with no speech",
+   "obvious_choice": "A dialogue that tells us how much he loved her",
+   "why_it_worked": "Small objects return with new meanings: the jar, the tie, the hill",
+   "borrow": "Repeat one object and let time change what it means"
+  },
+  {
+   "id": "CASE-26",
+   "work": "Mad Max: Fury Road",
+   "year": 2015,
+   "domains": [
+    "video"
+   ],
+   "decision": "Keeping the point of interest in the middle of the frame through very fast cutting",
+   "obvious_choice": "Spreading the action all over a wide frame",
+   "why_it_worked": "The eye never has to search, so the speed stays readable",
+   "borrow": "If you want to cut fast, keep the eye in one place"
+  },
+  {
+   "id": "CASE-27",
+   "work": "Luxo Jr.",
+   "year": 1986,
+   "domains": [
+    "blender",
+    "motion"
+   ],
+   "decision": "Two desk lamps with no faces, acting only through weight and timing",
+   "obvious_choice": "A technical showpiece of shiny spheres",
+   "why_it_worked": "People forgot the computer and saw a child and a parent",
+   "borrow": "Character lives in the timing, not in the detail"
+  },
+  {
+   "id": "CASE-28",
+   "work": "Jurassic Park",
+   "year": 1993,
+   "domains": [
+    "blender",
+    "video"
+   ],
+   "decision": "Few minutes of dinosaurs, and even fewer made by computer, often at night and in rain",
+   "obvious_choice": "Showing the creatures all the time, because it was finally possible",
+   "why_it_worked": "Each appearance stays an event, and darkness and water hide the seams",
+   "borrow": "Use the expensive thing rarely, and put it in conditions that help it"
+  },
+  {
+   "id": "CASE-29",
+   "work": "Toy Story",
+   "year": 1995,
+   "domains": [
+    "blender",
+    "script"
+   ],
+   "decision": "Choosing toys as heroes at a time when computers made everything look like plastic",
+   "obvious_choice": "People as heroes",
+   "why_it_worked": "The weakness of the tool became the truth of the subject",
+   "borrow": "Pick a subject that your tools are naturally good at"
+  },
+  {
+   "id": "CASE-30",
+   "work": "Spider-Man: Into the Spider-Verse",
+   "year": 2018,
+   "domains": [
+    "blender",
+    "motion"
+   ],
+   "decision": "Animating many moves on every second frame, with print dots and no motion blur",
+   "obvious_choice": "Smooth, realistic movement",
+   "why_it_worked": "The style came from the page of a comic. The hero's stutter also showed he hadn't learned yet",
+   "borrow": "Take one rule from the subject's own world, and let it mean something in the story"
+  },
+  {
+   "id": "CASE-31",
+   "work": "Flow",
+   "year": 2024,
+   "domains": [
+    "blender"
+   ],
+   "decision": "A feature film made in Blender, with no dialogue, in a simple look with drifting camera",
+   "obvious_choice": "Chasing the surface detail of the big studios",
+   "why_it_worked": "Direction, light and animal behaviour carried it, and it won the Oscar for best animated feature",
+   "borrow": "Put your effort where viewers look: movement, light and intent"
+  },
+  {
+   "id": "CASE-32",
+   "work": "Limbo",
+   "year": 2010,
+   "domains": [
+    "blender",
+    "motion"
+   ],
+   "decision": "Black shapes against grey fog",
+   "obvious_choice": "Detailed characters and colourful levels",
+   "why_it_worked": "A small team got a look nobody could mistake, and danger stays readable",
+   "borrow": "Take away until only the outline is left. If it still works, stop there"
+  },
+  {
+   "id": "CASE-33",
+   "work": "Google's home page",
+   "year": 1998,
+   "domains": [
+    "web"
+   ],
+   "decision": "One box on an empty page",
+   "obvious_choice": "A portal full of news, weather and links",
+   "why_it_worked": "It was plain what to do, and it loaded at once",
+   "borrow": "Confidence can look like emptiness, if the one thing left is the right one"
+  },
+  {
+   "id": "CASE-34",
+   "work": "The first iPhone presentation",
+   "year": 2007,
+   "domains": [
+    "script",
+    "marketing"
+   ],
+   "decision": "Announcing three separate products, then showing that they're one",
+   "obvious_choice": "Starting with the new phone's features",
+   "why_it_worked": "The audience worked it out a second before being told, and felt clever",
+   "borrow": "Let the audience arrive just ahead of you"
+  },
+  {
+   "id": "CASE-35",
+   "work": "GOV.UK",
+   "year": 2012,
+   "domains": [
+    "web"
+   ],
+   "decision": "Rewriting everything around what people come to do, in plain words with hardly any decoration",
+   "obvious_choice": "A page for each department, with ministers' photographs",
+   "why_it_worked": "People don't know which office does what. They know they need a passport",
+   "borrow": "Order things by the visitor's task and not by your organisation"
+  },
+  {
+   "id": "CASE-36",
+   "work": "The studio's own test: two adverts for the same app",
+   "year": 2026,
+   "domains": [
+    "video",
+    "marketing",
+    "motion"
+   ],
+   "decision": "The first cut had more planning, a neat rhythm and a decorative 3D object, and showed the app only after several seconds",
+   "obvious_choice": "A simpler advert that shows the app answering at once",
+   "why_it_worked": "Asked which one a brand should pay to run, the reviewer chose the simpler one. That is one comparison, so it is a hint and not proof",
+   "borrow": "Craft that delays the first useful second loses to a plain piece that gives something at once"
+  }
+ ]
+}

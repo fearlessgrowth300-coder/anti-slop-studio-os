@@ -1,6 +1,6 @@
 """Lets the Node SDK use this engine. JSON lines on stdin and stdout, one request per process.
 
-Node sends {"message", "media", "topics", "max_redos", "pass_score", "memory", "render"}. This side then sends "ask", "render" and "event" lines, waits
+Node sends {"message", "media", "topics", "max_redos", "pass_score", "memory", "render"}, or {"retention": {...}}. This side then sends "ask", "render" and "event" lines, waits
 for a {"id", "value"} or {"id", "error"} reply to the first two, and finishes with "result" or "error".
 """
 from __future__ import annotations
@@ -44,6 +44,9 @@ def main() -> int:
                         memory=CreatorMemoryStore(None if job["memory"] is True else job["memory"]) if job.get("memory") else None,
                         render=(lambda draft, blueprint: request("render", draft=draft, blueprint=blueprint)) if job.get("render") else None,
                         on_event=lambda name, details: send("event", name=name, details=details))
+        if job.get("retention"):
+            send("result", value=studio.retention(**job["retention"]))
+            return 0
         send("result", value=asdict(studio.run(job["message"], media=job.get("media"), topics=job.get("topics"))))
         return 0
     except StudioError as err:

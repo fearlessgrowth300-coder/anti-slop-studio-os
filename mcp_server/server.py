@@ -25,8 +25,11 @@ INSTRUCTIONS = """MANDATORY 5-GATE CREATIVE PIPELINE for video edits, motion gra
 marketing (ads, emails, sales copy).
 At the start of every user message, call start_studio_pipeline with their exact words before you do anything else. If it says no
 studio work is needed, answer normally. If it opens a job, go through the gates in strict order: gate_1_human_psychology,
-gate_2_load_veteran_vault, gate_3_lock_blueprint, make the draft, gate_4_sensory_sandbox, gate_5_ruthless_critic. Tools that make
-the work stay locked until gate 3. Never show the user a draft that has not come back as PASSED or RELEASED. You can't score your
+gate_2_load_veteran_vault, choose_direction, gate_3_lock_blueprint, make the draft, gate_4_sensory_sandbox, gate_5_ruthless_critic. Tools
+that make the work stay locked until gate 3. Think in ideas first: choose_direction wants three different ones, each played through in your
+head second by second. Use look_up_experience whenever you're unsure what a veteran would weigh, and test_opening_lines to compare first lines.
+When the user sends a retention graph or says where viewers left, call retention_doctor. When the user prefers one version over another, ask why
+and call record_taste. Never show the user a draft that has not come back as PASSED or RELEASED. You can't score your
 own work: gate 5 does that with a separate critic. After a rejection, change only the steps it names. If a tool answers LOCKED, finish the missing gate. Don't look for another way."""
 
 
@@ -55,7 +58,7 @@ def serve() -> None:
         if job_id in running:
             raise ToolError("A check is still running. Call get_review_result first.")
 
-    def collect(job_id: str) -> list:
+    def collect(job_id: str, failed: str = "NOT REVIEWED, so it is not approved") -> list:
         """Wait a while for a slow gate. If it isn't done, tell the AI how to come back for it."""
         try:
             text, images = running[job_id].result(timeout=patience)
@@ -63,10 +66,10 @@ def serve() -> None:
             return ["STILL CHECKING. Call get_review_result now, and again until the result arrives. Don't show the draft to the user yet."]
         except (GateError, RuntimeError, ValueError, OSError) as err:
             running.pop(job_id, None)
-            raise ToolError(f"NOT REVIEWED, so it is not approved: {err}") from None
+            raise ToolError(f"{failed}: {err}") from None
         except Exception as err:
             running.pop(job_id, None)
-            raise ToolError(f"NOT REVIEWED, so it is not approved. Unexpected error: {type(err).__name__}: {err}") from None
+            raise ToolError(f"{failed}. Unexpected error: {type(err).__name__}: {err}") from None
         running.pop(job_id, None)
         return [text, *(Image(path=p) for p in images)]
 
@@ -112,6 +115,33 @@ def serve() -> None:
         return gate(studio.gate_2_load_veteran_vault, domain)
 
     @server.tool()
+    def choose_direction(directions: list[dict], own_choice: dict | None = None) -> list:
+        """THE DIRECTION ROOM, between gate 2 and gate 3: bring three or four truly different ideas, each one played through second by second.
+        A separate director who doesn't know which one you prefer compares them two at a time, using the user's own taste, and picks one or
+        refuses them all. The form comes with gate 2. own_choice is only for users who switched self-review on, and is refused otherwise."""
+        job = open_job()
+        if job["id"] not in running:
+            if own_choice is not None and gate(studio.status)["critic"] != "host":
+                raise ToolError("REFUSED. The maker can't choose its own idea. Call choose_direction without own_choice, and the separate director will.")
+            job = gate(studio.check_directions, directions)
+            running[job["id"]] = pool.submit(studio.choose_direction, job, directions, own_choice)
+        return collect(job["id"], "NOT CHOSEN")
+
+    @server.tool()
+    def look_up_experience(question: str, domain: str | None = None) -> str:
+        """Ask the studio's library how a veteran would think about something: decision playbooks, findings of large studies, choices behind
+        well-known work, and which Blender feature solves which problem. Ask with the problem, such as "the middle feels slow" or
+        "my render has bright dots". domain is optional: video, motion, script, blender, web or marketing."""
+        return gate(studio.look_up_experience, question, domain)
+
+    @server.tool()
+    def test_opening_lines(lines: list[str]) -> str:
+        """Rank opening lines, titles, headlines or subject lines by what real people clicked in thousands of experiments. Write at least ten
+        from different angles first. It breaks ties. It doesn't know whether a line is true or fits, and you do."""
+        from experience import hook_judge
+        return json.dumps(gate(hook_judge.rank, lines), indent=1, ensure_ascii=False)
+
+    @server.tool()
     def gate_3_lock_blueprint(blueprint: dict) -> str:
         """GATE 3: submit the completed blueprint form from gate 2. Every cut, object and paragraph needs its own human_reason, and every cut
         names the Murch priority it serves. A vague reason or a banned cliché is an error that says what to rethink. Tools unlock here."""
@@ -149,7 +179,9 @@ def serve() -> None:
 
     @server.tool()
     def get_review_result() -> list:
-        """Collect gate 4 or gate 5 when it was still checking."""
+        """Collect a direction, gate 4, gate 5 or the retention doctor when it was still busy."""
+        if "retention" in running:
+            return collect("retention", "NO DIAGNOSIS")
         job = open_job()
         if job["id"] not in running:
             return ["Nothing is running. Call check_tool_unlock_status to see the next step."]
@@ -167,6 +199,24 @@ def serve() -> None:
             domain=domain, hook_text_or_mechanic=hook_text_or_mechanic, three_sec_hold_rate_pct=three_sec_hold_rate_pct, avg_percentage_viewed=avg_percentage_viewed,
             sharp_dropoff_timestamps=sharp_dropoff_timestamps, top_audience_feedback=top_audience_feedback, other_metrics=other_metrics, worked=worked))
         return json.dumps(result, indent=1)
+
+    @server.tool()
+    def retention_doctor(piece: str, curve: list[list[float]] | None = None, curve_file: str | None = None, graph_image: str | None = None, video: str | None = None,
+                         transcript: str | None = None, seconds: float | None = None, views: int | None = None, what_changed: str = "") -> list:
+        """After publishing: send the audience retention graph back. It finds the seconds where people leave faster than normal, watches the video
+        there, names the cause, and opens a re-do of only those steps. Send the next version's graph under the same piece name to see whether it worked.
+        Pass the graph once: curve as [[second, percent still watching], ...], curve_file (a YouTube Studio .csv export), or graph_image (a screenshot).
+        video: the published file. transcript: an .srt, .vtt or .txt file. seconds: the length, if there is no video. Never make up points."""
+        if "retention" not in running:
+            running["retention"] = pool.submit(studio.retention_doctor, piece=piece, curve=curve if curve is not None else curve_file, graph_image=graph_image, video=video,
+                                               transcript=transcript, seconds=seconds, views=views, what_changed=what_changed)
+        return collect("retention", "NO DIAGNOSIS")
+
+    @server.tool()
+    def record_taste(domain: str, preferred: str, over: str, because: str) -> str:
+        """Remember a real choice by the user: which version or idea they preferred, over which other one, and why, in their own words. This is how
+        the studio learns their taste. Only for choices the user really made. Ask for the reason if they didn't give one."""
+        return "SAVED. The director will know this next time:\n" + json.dumps(gate(studio.record_taste, domain, preferred, over, because), indent=1, ensure_ascii=False)
 
     @server.tool()
     def save_creator_brand(creator_name: str | None = None, tone_and_voice: str | None = None, banned_words: list[str] | None = None,

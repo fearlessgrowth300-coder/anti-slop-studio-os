@@ -77,13 +77,20 @@
         "type_scale": {"type": "number", "minimum": 1.1, "maximum": 1.7, "description": "Web: the ratio between text sizes, such as 1.25 or 1.333."},
         "data_contract": {"type": "string", "minLength": 15, "description": "Web: the state, API shapes and failure cases, decided before any UI. For a static page, say that it has no data."},
         "states": {"type": "string", "minLength": 15, "description": "Web: what the visitor sees while loading, when empty, and when something fails."},
-        "product_seen_at": {"type": "number", "minimum": 0, "description": "Video ads: the second when the product is first seen working, or its result is. 2 at the latest (MKT-07)."},
-        "cta_from": {"type": "number", "minimum": 0, "description": "Video ads: the second when the final button appears. It stays until the end, for at least 2.5 seconds (MKT-09)."},
+        "product_seen_at": {"type": "number", "minimum": 0, "description": "Video ads: the second when the product is first seen working, or its result is. 2 at the latest (MKT-07), unless specs.departures says why not."},
+        "cta_from": {"type": "number", "minimum": 0, "description": "Video ads: the second when the final button appears. It stays until the end, for at least 2.5 seconds (MKT-09), unless specs.departures says why not."},
         "awareness_stage": {"enum": ["unaware", "problem-aware", "solution-aware", "product-aware", "most-aware"], "description": "Marketing: where the reader is now (Schwartz)."},
         "blocking_belief": {"type": "string", "minLength": 12, "description": "Marketing: the one doubt that stops them, in their own words."},
         "proof": {"type": "string", "minLength": 12, "description": "Marketing: the real evidence that answers the doubt, and where it comes from. If the user has given none, say so. Never invent it."},
         "customer_language": {"type": "array", "items": {"type": "string", "minLength": 4}, "description": "Marketing: exact phrases from real customers. Leave it out if you have none."},
         "speaker": {"type": "string", "minLength": 8, "description": "Who is talking and how they talk."},
+        "departures": {
+          "description": "Studio defaults for video ads that this plan breaks on purpose: MKT-07 (product within 2 seconds), MKT-08 (no prop as the star), MKT-09 (button at the end). Only when the chosen direction earns it.",
+          "type": "array", "maxItems": 3,
+          "items": {"type": "object", "additionalProperties": false, "required": ["rule", "human_reason", "what_holds_them"], "properties": {
+            "rule": {"enum": ["MKT-07", "MKT-08", "MKT-09"]}, "human_reason": {"type": "string", "minLength": 30, "description": "What the viewer gets from breaking it"},
+            "what_holds_them": {"type": "string", "minLength": 30, "description": "What keeps a stranger there in the meantime, second by second"}}}
+        },
         "intentional_clipping": {
           "description": "Objects that are meant to go into the floor, such as a buried rock.",
           "type": "array",

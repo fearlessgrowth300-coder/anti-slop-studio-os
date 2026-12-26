@@ -21,8 +21,22 @@ export interface Result {
   score: number | null;
   scores: Record<string, number>;
   assumptions: string[];
+  direction: Record<string, unknown> | null;
   blueprint: Record<string, unknown> | null;
   parts: Record<string, Omit<Result, "usedStudio">>;
+}
+
+export interface Retention {
+  piece: string;
+  round: number;
+  next: "REDO" | "NEW_IDEA" | "HOLDING";
+  what_to_do: string;
+  text: string;
+  reading: Record<string, unknown>;
+  diagnosis: Record<string, unknown> | null;
+  compared_with_last_version: Record<string, unknown> | null;
+  notes: string[];
+  pictures: string[];
 }
 
 export class StudioError extends Error {}
@@ -33,4 +47,5 @@ export class Studio {
   static openai(options: Options & { model: string; criticModel?: string; apiKey?: string; baseUrl?: string }): Studio;
   static local(options: Options & { model: string; criticModel?: string; baseUrl?: string }): Studio;
   run(message: string, options?: { media?: string[]; topics?: Topic[] | null }): Promise<Result>;
+  retention(piece: string, options: { curve?: [number, number][] | string; graphImage?: string; video?: string; transcript?: string; seconds?: number; views?: number; whatChanged?: string; folder?: string }): Promise<Retention>;
 }

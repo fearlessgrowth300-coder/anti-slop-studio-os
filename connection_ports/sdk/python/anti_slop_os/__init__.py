@@ -4,11 +4,12 @@
     studio = Studio.claude()
     print(studio.run("Write a 30-second TikTok script about my landlord").text)
 """
-from ._engine import CreatorMemoryStore, why_gate
+from ._engine import CreatorMemoryStore, hook_judge, why_gate
 from .studio import Result, Studio, StudioError
 from .renderers import render_in_blender
 
 WhyGateError = why_gate.WhyGateError
+rank_opening_lines = hook_judge.rank
 
-__all__ = ["Studio", "Result", "StudioError", "WhyGateError", "CreatorMemoryStore", "render_in_blender"]
-__version__ = "2.1.0"
+__all__ = ["Studio", "Result", "StudioError", "WhyGateError", "CreatorMemoryStore", "render_in_blender", "rank_opening_lines"]
+__version__ = "3.0.0"

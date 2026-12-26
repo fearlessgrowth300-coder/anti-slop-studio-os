@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Three directions",
+  "description": "Three different answers to the same request, each one watched in your head from the first second to the last. Not one idea in three colours. Fill in beats by closing your eyes and playing it: what is on the screen, what is heard, what the person is thinking, and why they don't leave yet. For a page or a text, 'at' is the reader's own second (about 4 words a second). For a still image, it is the second in which the eye reaches that part.",
+  "type": "object",
+  "required": ["directions"],
+  "additionalProperties": false,
+  "properties": {
+    "directions": {
+      "type": "array", "minItems": 3, "maxItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["name", "pull", "idea", "bet", "opening", "beats", "first_value", "exits", "decisions", "obvious_version", "risk"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "minLength": 3, "maxLength": 60, "description": "A few words you would call it in the room"},
+          "pull": {"enum": ["surprise", "being_seen", "proof", "tension", "humour", "beauty", "desire", "mystery", "usefulness", "belonging", "anger_at_something", "tenderness"], "description": "The one force that keeps people there. Each direction needs a different one"},
+          "idea": {"type": "string", "minLength": 40, "description": "The whole thing in one or two sentences, so clear that a stranger could retell it"},
+          "bet": {"type": "string", "minLength": 40, "description": "What has to be true about this viewer for it to work"},
+          "opening": {"type": "string", "minLength": 30, "description": "Exactly what is seen, read and heard in the first second. Real words and real objects"},
+          "beats": {
+            "type": "array", "minItems": 4, "maxItems": 14,
+            "items": {
+              "type": "object", "required": ["at", "see", "viewer_thinks", "stays_because"], "additionalProperties": false,
+              "properties": {
+                "at": {"type": "number", "minimum": 0},
+                "see": {"type": "string", "minLength": 12},
+                "hear": {"type": "string"},
+                "viewer_thinks": {"type": "string", "minLength": 3, "description": "The sentence in their head, in their own words"},
+                "stays_because": {"type": "string", "minLength": 8, "description": "What is still open or still coming at this second"}
+              }
+            }
+          },
+          "first_value": {
+            "type": "object", "required": ["at", "what"], "additionalProperties": false, "description": "The first second at which the viewer has got something: a laugh, a fact, a sight, proof",
+            "properties": {"at": {"type": "number", "minimum": 0}, "what": {"type": "string", "minLength": 12}}
+          },
+          "exits": {
+            "type": "array", "minItems": 2, "maxItems": 5, "description": "The seconds at which people would leave this one, and what you do about it. Every idea has them",
+            "items": {
+              "type": "object", "required": ["at", "why", "answer"], "additionalProperties": false,
+              "properties": {"at": {"type": "number", "minimum": 0}, "why": {"type": "string", "minLength": 12}, "answer": {"type": "string", "minLength": 12}}
+            }
+          },
+          "decisions": {
+            "type": "array", "minItems": 3, "maxItems": 10, "description": "Decisions from the playbooks, with what you gave up",
+            "items": {
+              "type": "object", "required": ["id", "chose", "instead_of", "because"], "additionalProperties": false,
+              "properties": {
+                "id": {"type": "string", "description": "A decision id from the playbook, such as VE-D02"},
+                "chose": {"type": "string", "minLength": 5}, "instead_of": {"type": "string", "minLength": 5},
+                "because": {"type": "string", "minLength": 25, "description": "Why here, for this person. Not a general truth"}
+              }
+            }
+          },
+          "obvious_version": {"type": "string", "minLength": 20, "description": "What most people, and most AIs, would make from this request, and how this differs"},
+          "risk": {"type": "string", "minLength": 20, "description": "How this one could fail"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,217 @@
+{
+ "about": "What large studies and the studio's own measurements found, in plain words. Each one says how big it was and where it stops being true. 'strong' means large and direct, 'fair' means useful but limited.",
+ "evidence": [
+  {
+   "id": "EV-01",
+   "domains": [
+    "viral_script",
+    "marketing_persuasion",
+    "video_editing"
+   ],
+   "finding": "In headline experiments, lines with a real person in them, or that point at something not yet shown, got about 7% more clicks than the others in the same test. Plain questions got about 8% fewer.",
+   "size": "13,670 experiments shown 223 million times",
+   "source": "Measured by the studio from the Upworthy Research Archive",
+   "url": "https://doi.org/10.1038/s41597-021-00934-7",
+   "use_it_to": "Open on someone and something specific. Ask a question only when they truly can't answer it.",
+   "limits": "One US news site, 2013 to 2015. Clicks, not watching.",
+   "trust": "strong"
+  },
+  {
+   "id": "EV-02",
+   "domains": [
+    "viral_script",
+    "marketing_persuasion"
+   ],
+   "finding": "Each extra negative word in a headline raised clicks by about 2.3%. Positive words lowered them. Sad words worked, while angry or frightening ones didn't clearly help.",
+   "size": "about 105,000 headlines, 370 million times shown",
+   "source": "Robertson et al. 2023, Nature Human Behaviour",
+   "url": "https://doi.org/10.1038/s41562-023-01538-4",
+   "use_it_to": "A loss or a mistake makes people look. Use one that is true, and don't frighten people for clicks.",
+   "limits": "News only. The effect is small, and constant gloom costs trust.",
+   "trust": "strong"
+  },
+  {
+   "id": "EV-03",
+   "domains": [
+    "viral_script",
+    "video_editing",
+    "marketing_persuasion"
+   ],
+   "finding": "In a study of short videos, whether people get past the first 5 seconds goes together with how much of the video they watch.",
+   "size": "90,000 short videos from Snapchat",
+   "source": "Li et al. 2024, ECCV",
+   "url": "https://arxiv.org/abs/2410.00289",
+   "use_it_to": "Treat second 5 as an exam of its own. Measure who gets past it.",
+   "limits": "Going together isn't the same as causing.",
+   "trust": "strong"
+  },
+  {
+   "id": "EV-04",
+   "domains": [
+    "video_editing",
+    "viral_script"
+   ],
+   "finding": "People gave a talk about a minute and a half, whether it lasted 3 minutes or an hour.",
+   "size": "10,322 lectures, 938,000 viewers",
+   "source": "Measured by the studio from the VLE dataset",
+   "url": "https://arxiv.org/abs/2011.02273",
+   "use_it_to": "The first 90 seconds carry the piece. Put the reason to stay there, and don't add length to look valuable.",
+   "limits": "Lectures, not entertainment.",
+   "trust": "strong"
+  },
+  {
+   "id": "EV-05",
+   "domains": [
+    "video_editing",
+    "motion_graphics",
+    "marketing_persuasion"
+   ],
+   "finding": "Technical picture quality scores didn't track well with how long people watched. Models that also used the sound predicted watching better.",
+   "size": "90,000 short videos",
+   "source": "Li et al. 2024, ECCV, and the 2025 challenge built on it",
+   "url": "https://arxiv.org/abs/2410.00289",
+   "use_it_to": "Spend your effort on what happens and what is heard before you spend it on polish.",
+   "limits": "It doesn't mean ugly works. Things still have to be readable and audible.",
+   "trust": "strong"
+  },
+  {
+   "id": "EV-06",
+   "domains": [
+    "marketing_persuasion"
+   ],
+   "finding": "Emotional campaigns were almost twice as likely to report very large long-term profit gains as rational ones. A split near 60% memory and 40% sales did best on average.",
+   "size": "996 campaigns, 700 brands, 1980 to 2010",
+   "source": "Binet and Field, The Long and the Short of It, IPA",
+   "url": "https://ipa.co.uk",
+   "use_it_to": "Decide first whether this piece builds memory or asks for a sale.",
+   "limits": "Cases entered for awards, so the weak ones are missing.",
+   "trust": "fair"
+  },
+  {
+   "id": "EV-07",
+   "domains": [
+    "marketing_persuasion",
+    "video_editing"
+   ],
+   "finding": "Online ads that followed four habits (hold attention at once, show the brand early and often, make people feel something, ask for one thing) had about 30% higher short-term sales likelihood.",
+   "size": "11,000 ads",
+   "source": "Google and Kantar, the ABCDs of effective video",
+   "url": "https://www.thinkwithgoogle.com",
+   "use_it_to": "In paid video, let the product and the brand be part of the first seconds, unless you have a strong reason not to.",
+   "limits": "Google sells the ads.",
+   "trust": "fair"
+  },
+  {
+   "id": "EV-08",
+   "domains": [
+    "video_editing",
+    "viral_script",
+    "marketing_persuasion",
+    "motion_graphics"
+   ],
+   "finding": "Surprise pulls attention to one place, and joy keeps people watching. A rise or change in the feeling matters more than its level.",
+   "size": "58 people, 28 ads, with eye and face tracking",
+   "source": "Teixeira, Wedel and Pieters 2012, Journal of Marketing Research",
+   "url": "https://doi.org/10.1509/jmr.10.0207",
+   "use_it_to": "Plan where the feeling changes. A flat line loses people, even a happy one.",
+   "limits": "A small laboratory study.",
+   "trust": "fair"
+  },
+  {
+   "id": "EV-09",
+   "domains": [
+    "video_editing",
+    "motion_graphics"
+   ],
+   "finding": "Across 75 years, film shots got shorter, and their lengths started to come in waves that resemble the natural swings of human attention.",
+   "size": "about 150 Hollywood films, 1935 to 2010",
+   "source": "Cutting, DeLong and Nothelfer 2010, Psychological Science",
+   "url": "https://doi.org/10.1177/0956797610361679",
+   "use_it_to": "Think in waves: runs of short shots, runs of long ones. Even spacing is the unnatural choice.",
+   "limits": "Films closer to the pattern weren't rated higher.",
+   "trust": "fair"
+  },
+  {
+   "id": "EV-10",
+   "domains": [
+    "video_editing",
+    "viral_script"
+   ],
+   "finding": "Retention falls over almost every video. YouTube compares yours with your last ten of similar length, and calls half the audience still there at 30 seconds a good intro.",
+   "size": "platform guidance",
+   "source": "YouTube Help, key moments for audience retention",
+   "url": "https://support.google.com/youtube/answer/9314415",
+   "use_it_to": "Aim for no cliffs and a line above your own usual one. A flat line at the top doesn't exist.",
+   "limits": "The mark is a guide, and it depends on length and topic.",
+   "trust": "strong"
+  },
+  {
+   "id": "EV-11",
+   "domains": [
+    "video_editing"
+   ],
+   "finding": "In course videos, 55% of viewers left before the end, and most of those left within the first few seconds. Where people went back to watch again, 61% of those peaks came with a change of picture.",
+   "size": "862 videos, over 39 million clicks",
+   "source": "Kim et al. 2014, Learning at Scale",
+   "url": "https://doi.org/10.1145/2556325.2566237",
+   "use_it_to": "Read a bump in the graph near a change of picture as 'they missed something'. Give that moment more time. And check that the first seconds match what the title promised.",
+   "limits": "Lessons, not entertainment. The reasons were judged from 80 videos.",
+   "trust": "fair"
+  },
+  {
+   "id": "EV-12",
+   "domains": [
+    "video_editing",
+    "viral_script"
+   ],
+   "finding": "Shorter lessons, a real person talking informally and quicker speech all went together with longer watching.",
+   "size": "6.9 million viewing sessions",
+   "source": "Guo, Kim and Rubin 2014, Learning at Scale",
+   "url": "https://doi.org/10.1145/2556325.2566239",
+   "use_it_to": "Sound like a person at a desk and not like a lecture. Speak briskly.",
+   "limits": "Online courses.",
+   "trust": "strong"
+  },
+  {
+   "id": "EV-13",
+   "domains": [
+    "marketing_persuasion"
+   ],
+   "finding": "The creative work explained about half of the sales effect of advertising, more than targeting, reach or brand size.",
+   "size": "about 450 to 500 campaigns",
+   "source": "Nielsen and NCSolutions",
+   "url": "https://www.nielsen.com",
+   "use_it_to": "Put the time into the idea before the audience settings.",
+   "limits": "An industry study, not peer reviewed.",
+   "trust": "fair"
+  },
+  {
+   "id": "EV-14",
+   "domains": [
+    "full_stack_product"
+   ],
+   "finding": "People form a view of how attractive a page is in about 50 milliseconds, and like pages that are simple and typical of their kind the most.",
+   "size": "several laboratory studies",
+   "source": "Lindgaard et al. 2006, and Tuch et al. 2012",
+   "url": "https://doi.org/10.1016/j.ijhcs.2012.06.003",
+   "use_it_to": "Keep the skeleton familiar and the screen simple. Be original in one place.",
+   "limits": "Attractive isn't the same as effective.",
+   "trust": "fair"
+  },
+  {
+   "id": "EV-15",
+   "domains": [
+    "marketing_persuasion",
+    "video_editing",
+    "motion_graphics"
+   ],
+   "finding": "The usual online ad opens on a small story and reaches its first selling point near second 15. Only a quarter of ads had made their brand clear by second 10.",
+   "size": "942 ads, 13,096 pieces",
+   "source": "Measured by the studio from Ads-1k",
+   "url": "https://arxiv.org/abs/2209.12164",
+   "use_it_to": "This is the crowd. Know the habit before you follow it or break it.",
+   "limits": "It shows habits, not results.",
+   "trust": "fair"
+  }
+ ]
+}

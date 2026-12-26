@@ -86,18 +86,25 @@ def is_video_ad(topics) -> bool:
     return "marketing_persuasion" in topics and bool({"video_editing", "motion_graphics"} & set(topics))
 
 
+def departures(blueprint: dict) -> set[str]:
+    """Studio defaults that this plan breaks on purpose, each with a reason and something else that holds the viewer."""
+    return {d["rule"] for d in blueprint["specs"].get("departures", [])}
+
+
 def ad_problems(blueprint: dict) -> list[str]:
-    """A paid video has to show the product at once and end on something to press."""
+    """By default a paid video shows the product at once and ends on something to press. A plan may depart from that, but not by accident."""
     specs, limits = blueprint["specs"], load_vault("marketing_persuasion")["limits"]
+    free = departures(blueprint)
     seen, button, total = specs.get("product_seen_at"), specs.get("cta_from"), specs.get("total_seconds")
     problems = []
     if seen is None:
         problems.append("specs.product_seen_at is missing. Say at which second the product is first seen working.")
-    elif seen > limits["ad_product_seen_max_s"]:
-        problems.append(f"The product is first seen working at {seen:g}s. In an ad that has to happen by {limits['ad_product_seen_max_s']:g}s (MKT-07). Open with the result.")
+    elif seen > limits["ad_product_seen_max_s"] and "MKT-07" not in free:
+        problems.append(f"The product is first seen working at {seen:g}s. In an ad that normally has to happen by {limits['ad_product_seen_max_s']:g}s (MKT-07). Open with the result, or "
+                        "add MKT-07 to specs.departures and say what holds a stranger until then.")
     if button is None:
         problems.append("specs.cta_from is missing. Say at which second the final button appears.")
-    elif total and total - button < limits["ad_cta_hold_min_s"]:
+    elif total and total - button < limits["ad_cta_hold_min_s"] and "MKT-09" not in free:
         problems.append(f"The button is only on screen for {max(0, total - button):g}s. Hold it for at least {limits['ad_cta_hold_min_s']:g}s (MKT-09).")
     return problems
 
@@ -148,6 +155,11 @@ def review(blueprint: dict, job: dict) -> list[str]:
 
     if is_video_ad(topics):
         problems += ad_problems(blueprint)
+    for d in blueprint["specs"].get("departures", []):
+        for field in ("human_reason", "what_holds_them"):
+            fault = vague(d[field], gate)
+            if fault:
+                problems.append(f"specs.departures ({d['rule']}): {field} {fault}. Breaking a default is a bet. Name what you win and what keeps people there.")
 
     if len({m["step_id"] for m in moves}) < len(moves):
         problems.append("Every action needs its own step_id.")

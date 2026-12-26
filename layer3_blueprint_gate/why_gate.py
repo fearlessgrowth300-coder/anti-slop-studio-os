@@ -29,9 +29,9 @@ from layer1_psychology.subtext_scanner import check_reading  # noqa: E402
 
 SCHEMA_PATH = ROOT / "layer3_blueprint_gate" / "blueprint_schema.json"
 VAULTS = {
-    "video_editing": ROOT / "layer2_veteran_vaults" / "video_editing_pro.json",
-    "blender_3d": ROOT / "layer2_veteran_vaults" / "blender_3d_game.json",
-    "viral_script": ROOT / "layer2_veteran_vaults" / "viral_script_pro.json",
+    "video_editing": ROOT / "veteran_vaults" / "video_editing_pro.json",
+    "blender_3d": ROOT / "veteran_vaults" / "blender_3d_game.json",
+    "viral_script": ROOT / "veteran_vaults" / "viral_script_pro.json",
 }
 
 
@@ -45,6 +45,28 @@ class WhyGateError(ValueError):
 
 def load_vault(topic: str) -> dict:
     return json.loads(VAULTS[topic].read_text(encoding="utf-8"))
+
+
+def citable(vault: dict) -> set[str]:
+    """Everything an action may cite: the rules and the master laws."""
+    return {r["id"] for r in vault["rules"]} | set(vault.get("law_ids", {}))
+
+
+def gate_settings() -> dict:
+    return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))["x-gate"]
+
+
+def banned_in(text: str, vault: dict) -> list[str]:
+    """Clichés from the vault's ban list that a plan intends to use. Saying what to avoid is fine: 'no stock footage' passes."""
+    found = [(re.escape(item).replace(r"\ ", r"[\s,]+"), item) for item in vault.get("anti_slop_ban_list", [])]
+    found += [(item["regex"], item["problem"]) for item in vault.get("plan_ban_patterns", [])]
+    hits = []
+    for pattern, name in found:
+        for match in re.finditer(pattern, text, re.I):
+            if not re.search(r"\b(?:no|not|never|without|avoid\w*|instead of|rather than|don't|isn't|nor)\b[^.!?]{0,25}$", text[:match.start()], re.I):
+                hits.append(name)
+                break
+    return hits
 
 
 def vague(reason: str, gate: dict) -> str | None:
@@ -81,20 +103,24 @@ def review(blueprint: dict, job: dict) -> list[str]:
         problems.append("subtext.real_ask repeats literal_ask. Say what they want to happen underneath the request.")
     problems += check_reading(sub["channels"], job.get("media"))
 
-    moves = blueprint["moves"]
+    moves = blueprint["actions"]
     kinds = {m["kind"] for m in moves}
     if "blender_3d" in topics and "object" not in kinds:
-        problems.append("A 3D blueprint needs a move with kind 'object' for each object in the scene.")
+        problems.append("A 3D blueprint needs an action with kind 'object' for each object in the scene.")
     if "viral_script" in topics and "paragraph" not in kinds:
-        problems.append("A script blueprint needs a move with kind 'paragraph' for each paragraph.")
+        problems.append("A script blueprint needs an action with kind 'paragraph' for each paragraph.")
 
-    rules = {t: {r["id"] for r in load_vault(t)["rules"]} for t in topics}
+    if len({m["step_id"] for m in moves}) < len(moves):
+        problems.append("Every action needs its own step_id.")
+
+    vaults = {t: load_vault(t) for t in topics}
+    rules = {t: citable(v) for t, v in vaults.items()}
     known = set().union(*rules.values())
     cited: set[str] = set()
     seen: list[str] = []
     total = blueprint["specs"].get("total_seconds")
     for i, move in enumerate(moves):
-        name = f"moves.{i} ({move['kind']})"
+        name = f"actions.{i} ({move['kind']})"
         reason = move["human_reason"].lower().strip()
         fault = vague(reason, gate)
         if fault:
@@ -103,11 +129,16 @@ def review(blueprint: dict, job: dict) -> list[str]:
             problems.append(f"{name}: human_reason and how say the same thing. One is the reason, the other is the method.")
         twin = next((j for j, other in enumerate(seen) if SequenceMatcher(None, reason, other).ratio() > gate["reason_copy_max"]), None)
         if twin is not None:
-            problems.append(f"{name}: human_reason is a copy of moves.{twin}. Each one needs its own reason.")
+            problems.append(f"{name}: human_reason is a copy of actions.{twin}. Each one needs its own reason.")
         seen.append(reason)
         unknown = set(move["rule_refs"]) - known
         if unknown:
-            problems.append(f"{name}: {', '.join(sorted(unknown))} is not a rule in the loaded rulebooks. Cite rules, not ban-list items.")
+            problems.append(f"{name}: {', '.join(sorted(unknown))} is not a rule or law in the loaded vaults. Cite rules or law_ids, not ban-list items.")
+        if move["kind"] == "cut" and not any(r.startswith("VE-M") for r in move["rule_refs"]):
+            problems.append(f"{name}: a cut has to say which Murch priority it serves. Add one of VE-M1 (emotion, 51%) to VE-M6 (3D continuity, 4%).")
+        for vault in vaults.values():
+            for cliche in banned_in(f"{move['action_description']}. {move['how']}", vault):
+                problems.append(f"{name}: BANNED CLICHÉ: {cliche}. Remove it and redesign.")
         cited |= set(move["rule_refs"])
         if total and move["at_seconds"] > total:
             problems.append(f"{name}: at_seconds is after the end of the piece ({total}s).")
@@ -115,13 +146,13 @@ def review(blueprint: dict, job: dict) -> list[str]:
             problems.append(f"{name}: object_name '{move['object_name']}' is too broad. Name the object, or a real group such as 'Rock*'.")
     for topic, ids in rules.items():
         if len(cited & ids) < gate["min_rules_cited_per_topic"]:
-            problems.append(f"Use at least {gate['min_rules_cited_per_topic']} different {topic} rules across the moves (found {len(cited & ids)}).")
+            problems.append(f"Use at least {gate['min_rules_cited_per_topic']} different {topic} rules or laws across the actions (found {len(cited & ids)}).")
 
     if "viral_script" in topics:
-        hook = blueprint["attention"]["hook"].lower()
+        hook = blueprint["three_second_hook"].lower()
         for item in load_vault("viral_script")["banned_phrases"]:
             if item.get("severity") != "warn" and item["phrase"] in hook:
-                problems.append(f"attention.hook uses \"{item['phrase']}\". Instead: {item['instead']}.")
+                problems.append(f"three_second_hook uses \"{item['phrase']}\". Instead: {item['instead']}.")
     for i, hold in enumerate(blueprint["specs"].get("intentional_holds", [])):
         if hold["end"] <= hold["start"]:
             problems.append(f"specs.intentional_holds.{i}: end must be after start.")
@@ -139,8 +170,8 @@ def enforce(blueprint: dict, job: dict) -> None:
 
 def unexplained(report: dict, blueprint: dict) -> list[str]:
     """Compare finished work with the plan. Each entry is something made without a human_reason, or planned and not there."""
-    moves = blueprint["moves"]
-    gate = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))["x-gate"]
+    moves = blueprint["actions"]
+    gate = gate_settings()
     remedy = "Remove it, or give it a human_reason in an updated blueprint."
     found = []
     if report["kind"] == "video":

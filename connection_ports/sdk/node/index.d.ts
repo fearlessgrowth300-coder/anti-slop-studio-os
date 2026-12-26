@@ -6,6 +6,7 @@ export interface Options {
   eyes?: Ask;
   render?: (draft: string, blueprint: Record<string, unknown>) => Promise<string> | string;
   maxRedos?: number;
+  passScore?: number;
   onEvent?: (name: string, details: Record<string, unknown>) => void;
 }
 
@@ -16,6 +17,7 @@ export interface Result {
   path: string | null;
   problems: string[];
   redos: number;
+  score: number | null;
   scores: Record<string, number>;
   assumptions: string[];
   blueprint: Record<string, unknown> | null;

@@ -1,6 +1,62 @@
 {
+  "vault_name": "15-Year Viral Retention & Narrative Scriptwriting Vault",
+  "core_philosophy": "Retention is engineered through unresolved tension. The next sentence must always be more interesting than closing the tab.",
+  "structural_architecture": {
+    "00_to_15_sec_hook": {
+      "rule": "Click Confirmation + Stakes + Open Loop. Confirm the title promise in sentence one, state what is at risk, and open a curiosity gap without greeting the audience.",
+      "forbidden": "Self-introductions, channel housekeeping, or 'Hey guys welcome back'."
+    },
+    "15_to_45_sec_setup": {
+      "rule": "Establish the common belief, introduce a sharp contrarian truth, and state the payoff plan in under 30 seconds."
+    },
+    "body_rehook_loops": {
+      "rule": "Never use numbered lists ('Point 1, Point 2, Point 3') which invite viewers to leave early. Close one micro-loop only AFTER opening the next tension loop."
+    },
+    "pattern_interrupt_cadence": {
+      "rule": "Insert a deliberate perspective shift, visual demo cue, contrast ('This vs. That'), or high-stakes example every 60 to 90 seconds."
+    },
+    "outro_payoff": {
+      "rule": "Deliver the final promised insight, tie back to the opening line, and trigger a single native CTA within 15 seconds—no long goodbye."
+    }
+  },
+  "human_voice_laws": [
+    "State the bold claim BEFORE explaining the mechanics.",
+    "Write for the ear, not the eye: use contractions, varied sentence lengths (3-word punches mixed with 14-word explanations), and vivid concrete verbs.",
+    "Deep Identification: Paint one specific, relatable frustration so the viewer thinks 'That is literally me.'"
+  ],
+  "anti_slop_ban_list": [
+    "in today's fast-paced world",
+    "let's dive right in",
+    "without further ado",
+    "buckle up",
+    "game-changer",
+    "delve into",
+    "unlock your full potential",
+    "tapestry",
+    "testament to",
+    "hey guys welcome back to the channel"
+  ],
+  "law_ids": {
+    "VS-S1": "structure: 0 to 15 second hook",
+    "VS-S2": "structure: 15 to 45 second setup",
+    "VS-S3": "structure: re-hook loops in the body",
+    "VS-S4": "structure: pattern interrupts",
+    "VS-S5": "structure: outro and payoff",
+    "VS-H1": "voice law: claim before mechanics",
+    "VS-H2": "voice law: write for the ear",
+    "VS-H3": "voice law: deep identification"
+  },
+  "plan_ban_patterns": [
+    {
+      "regex": "\\b(?:greet|welcome|introduce)\\w*\\s+(?:\\w+\\s+){0,2}(?:audience|viewers?|channel|myself|yourself)",
+      "problem": "a greeting or self-introduction"
+    },
+    {
+      "regex": "\\bpoint\\s+(?:1|one)\\b[^.]{0,40}\\bpoint\\s+(?:2|two)\\b|\\bnumbered\\s+list",
+      "problem": "a numbered list of points"
+    }
+  ],
   "vault": "viral_script",
-  "title": "Spoken script rulebook",
   "note": "Written for scripts people say out loud. Numbers are studio defaults. Language here is English, so adapt the banned list for other languages.",
   "limits": {
     "syllables_per_second": 4.6,
@@ -25,7 +81,7 @@
     {"id": "VS-11", "area": "structure", "rule": "Leave out what the picture already shows.", "why": "Saying and showing the same thing halves the information.", "apply": "Put the visual beside each line. Delete any line that only describes it."},
     {"id": "VS-12", "area": "humour", "rule": "Say the ridiculous thing seriously, then move on.", "why": "Stopping to enjoy your own joke tells the audience it needed help.", "apply": "Put the funny word last. No 'lol', no explanation."},
     {"id": "VS-13", "area": "truth", "rule": "Never invent facts, results, quotes or testimonials.", "why": "One false claim costs the audience's trust and can break advertising rules.", "apply": "Mark any number you can't source as [CHECK] and tell the user."},
-    {"id": "VS-14", "area": "ending", "rule": "End on the turn or an image, not a summary.", "why": "A summary tells people it's safe to leave early next time.", "apply": "Delete the last sentence. If the script still ends, leave it deleted."}
+    {"id": "VS-14", "area": "ending", "rule": "End on the turn or an image, not a summary.", "why": "A summary tells people it's safe to leave early next time.", "apply": "Delete the last sentence. If the script still ends, leave it deleted. One native call to action is fine when it ties back to the opening line."}
   ],
   "banned_phrases": [
     {"phrase": "in today's fast-paced world", "instead": "Start with the actual moment"},
@@ -66,7 +122,8 @@
   "banned_patterns": [
     {"id": "VS-P1", "regex": "\\b(?:it|this|that)(?:'s| is| was)(?: not|n't) (?:just |only |about )?[^.!?\\n]{2,50}[,.;\\u2014-]+ ?(?:it|this|that)(?:'s| is| was)\\b", "problem": "The 'it's not X, it's Y' shape", "instead": "State Y directly"},
     {"id": "VS-P2", "regex": "\\b(?:the result|the best part|the catch|the problem|the twist)\\?", "problem": "A fake question answered straight away", "instead": "Say the answer"},
-    {"id": "VS-P3", "regex": "(?:^|[.!?]\\s+)no \\w+\\. no \\w+\\.", "problem": "The 'No X. No Y. Just Z.' slogan", "instead": "One plain sentence"}
+    {"id": "VS-P3", "regex": "(?:^|[.!?]\\s+)no \\w+\\. no \\w+\\.", "problem": "The 'No X. No Y. Just Z.' slogan", "instead": "One plain sentence"},
+    {"id": "VS-P4", "regex": "(?:^|[.!?]\\s+)(?:point|step|tip|reason|number)\\s+(?:number\\s+)?(?:one|two|three|four|five|\\d)\\b\\s*[:.,-]", "problem": "A numbered list, which tells people where to leave", "instead": "Open the next question before you close this one"}
   ],
   "ban_list": [
     {"id": "VS-B1", "ban": "Greeting, channel name or topic announcement before the hook", "instead": "Start at the moment of trouble."},

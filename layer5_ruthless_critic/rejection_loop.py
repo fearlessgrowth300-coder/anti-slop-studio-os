@@ -37,7 +37,8 @@ import uuid
 from pathlib import Path
 
 MAX_REDOS = 5
-PASS_SCORE = 7
+PASS_SCORE = 9.0     # the overall score a draft needs. Change it with STUDIO_PASS_SCORE
+FLOOR = 7            # and no single part may be below this
 SCORES = ("hook", "pacing", "craft", "originality", "truth")
 PERSONA = Path(__file__).with_name("director_persona.md")
 BACKENDS = ("anthropic", "openai", "claude", "command", "host")
@@ -243,7 +244,7 @@ def look(report: dict) -> tuple[list[dict], dict]:
 def judge_cold(packet: str, images: list[str]) -> dict:
     """LAW 3. A new call for every verdict, and also for a retry after an unusable answer."""
     for attempt in (1, 2):
-        answer, receipt = ask_fresh(PERSONA.read_text(encoding="utf-8"), packet, images)
+        answer, receipt = ask_fresh(persona(), packet, images)
         try:
             return {**parse_verdict(answer), "receipt": receipt}
         except CriticError:
@@ -252,8 +253,22 @@ def judge_cold(packet: str, images: list[str]) -> dict:
     raise AssertionError
 
 
-def parse_verdict(raw: str | dict) -> dict:
+def pass_score() -> float:
+    try:
+        return min(10.0, max(1.0, float(setting("STUDIO_PASS_SCORE") or PASS_SCORE)))
+    except ValueError:
+        raise CriticError("STUDIO_PASS_SCORE must be a number from 1 to 10.") from None
+
+
+def persona(needed: float | None = None) -> str:
+    """The critic's instructions, with the pass mark that is really in use."""
+    mark = pass_score() if needed is None else needed
+    return PERSONA.read_text(encoding="utf-8").replace("9.0", f"{mark:.1f}").replace("score it below 9,", f"score it below {mark:g},")
+
+
+def parse_verdict(raw: str | dict, needed: float | None = None) -> dict:
     """Read the critic's JSON and re-decide pass or reject from its own evidence."""
+    needed = pass_score() if needed is None else needed
     if isinstance(raw, str):
         found = re.search(r"\{.*\}", raw, re.S)
         if not found:
@@ -266,16 +281,21 @@ def parse_verdict(raw: str | dict) -> dict:
     missing = [s for s in SCORES if not isinstance(scores.get(s), (int, float)) or not 1 <= scores[s] <= 10]
     if missing:
         raise CriticError(f"The critic must score {', '.join(missing)} from 1 to 10.")
+    overall = raw.get("score")
+    if not isinstance(overall, (int, float)) or not 1 <= overall <= 10:
+        raise CriticError("The critic must give an overall score from 1 to 10.")
+    if overall > max(scores[s] for s in SCORES):
+        raise CriticError("The overall score can't be higher than every part of the work.")
     failures = [f for f in raw.get("failures") or [] if isinstance(f, dict) and f.get("problem")]
     for f in failures:
         if len(str(f.get("evidence", "")).strip()) < 5:
             raise CriticError(f"A failure has no evidence: {f['problem'][:80]}")
     serious = [f for f in failures if str(f.get("severity", "major")).lower() != "minor"]
-    low = [s for s in SCORES if scores[s] < PASS_SCORE]
-    rejected = bool(serious or low or raw.get("verdict") != "pass")
+    low = [s for s in SCORES if scores[s] < FLOOR]
+    rejected = bool(serious or low or overall < needed or raw.get("verdict") == "reject")
     if rejected and not failures:
         raise CriticError("The critic rejected the draft without naming a failure.")
-    return {"passed": not rejected, "scores": {s: scores[s] for s in SCORES}, "failures": failures,
+    return {"passed": not rejected, "score": overall, "needed": needed, "scores": {s: scores[s] for s in SCORES}, "failures": failures,
             "strongest_moment": raw.get("strongest_moment", ""), "cannot_judge": raw.get("cannot_judge") or []}
 
 

@@ -2,17 +2,32 @@
 
 An MCP server that makes an AI plan, check and defend creative work before you see it. It covers three kinds of work: **video edits**, **Blender and 3D**, and **spoken scripts**.
 
-The AI can't go straight from your message to a render. It passes five layers first:
+The AI can't go straight from your message to a render. It has to open five gates, in order:
 
-| Layer | What happens |
+| Gate | Tool | What opens it |
+|---|---|---|
+| 0 | `start_studio_pipeline` | Reads your exact message and opens a job if something is being made |
+| 1. Human psychology | `gate_1_human_psychology` | The subtext, the 3-second hook and the boredom risks, each specific to your request |
+| 2. Veteran vault | `gate_2_load_veteran_vault` | The rulebook for every topic of the job is loaded |
+| 3. Blueprint | `gate_3_lock_blueprint` | A `human_reason` for every cut, object and paragraph. **Blender, video and script tools unlock here** |
+| 4. Sensory sandbox | `gate_4_sensory_sandbox` | The draft itself is measured, compared with the plan, and looked at by a vision model |
+| 5. Ruthless critic | `gate_5_ruthless_critic` | A separate AI with no memory of the work gives it at least **9.0** |
+
+A failed draft goes back for up to 5 re-dos. If it still fails, you get it with its real score and a plain list of what is wrong. It is never quietly passed.
+
+`check_tool_unlock_status` shows the current gate, `start_new_studio_session` goes back to gate 0, and `get_review_result` collects a slow check.
+
+## The Veteran Vaults
+
+| Vault | Built on |
 |---|---|
-| 1. Psychology | Reads tone and subtext, and lists what the AI must look at or listen to |
-| 2. Veteran vaults | Loads the rulebook for the topic: rules, limits and a ban-list |
-| 3. Blueprint gate | The AI gives a `human_reason` for every cut, object and paragraph. Making tools stay locked until it passes |
-| 4. Sandboxes | Renders the scene, watches the edit or times the script, then sends the pictures to a vision model with fixed questions |
-| 5. Ruthless critic | A separate AI with no memory of the work judges it. Weak work goes back for up to 5 re-dos |
+| [`video_editing_pro.json`](veteran_vaults/video_editing_pro.json) | Walter Murch's Rule of Six, continuity grammar, broadcast sound and motion |
+| [`viral_script_pro.json`](veteran_vaults/viral_script_pro.json) | Click confirmation, open loops, pattern interrupts, writing for the ear |
+| [`blender_3d_game.json`](veteran_vaults/blender_3d_game.json) | Topology, texel density, silhouette lighting, game feel |
 
-If a draft still fails after 5 re-dos, you get it with a plain list of what is wrong. It is never quietly passed.
+Each vault holds master laws, detailed rules, limits and a ban list. Every law and rule has an id, and the blueprint has to cite them. Every video cut also names the Murch priority it serves, from `VE-M1` (emotion, 51%) to `VE-M6` (3D continuity, 4%).
+
+The ban lists are checked by code where code can: phrases in scripts, clichés in plans, unapplied scale, n-gons on rigged meshes, and objects sinking through the floor. The vision model and the critic judge the rest.
 
 ## The three laws
 
@@ -35,7 +50,8 @@ These are enforced by code in Port 1 and Port 2, not by asking the AI nicely.
 
 - Every verdict is a new, separate call. The critic gets the request, who is watching, the measurements and the draft.
 - It never gets the `human_reason`s, the plan, the maker's notes, the number of re-dos or earlier verdicts.
-- The maker can't write its own verdict. If no separate critic is set up, nothing can be approved.
+- The maker can't bring its own score. If no separate critic is set up, nothing can be approved.
+- Changing the draft between gate 4 and gate 5 sends it back to gate 4.
 
 ## Three ways to connect it
 
@@ -82,10 +98,23 @@ Your old settings are saved beside each file as `*.before-anti-slop`. A settings
 To lock another server yourself, put this in front of its command:
 
 ```bash
-python ~/.anti-slop-studio/app/mcp-server/tool_locks.py --wrap video_editing -- your-video-server
+python ~/.anti-slop-studio/app/mcp_server/tool_locks.py --wrap video_editing -- your-video-server
 ```
 
-**OpenAI Agents SDK, or manual setup:** clone the repo, run `pip install -r requirements.txt`, then `python mcp-server/interceptor.py --print-config openai-agents`. It also prints setup for `claude-code`, `claude-desktop` and `cursor`.
+**OpenAI Agents SDK, or manual setup:** clone the repo, run `pip install -r mcp_server/requirements.txt`, then `python mcp_server/interceptor.py --print-config openai-agents`. It also prints setup for `claude-code`, `claude-desktop` and `cursor`. The smallest setup is this block, with your own path:
+
+```json
+{
+  "mcpServers": {
+    "anti-slop-studio-os": {
+      "command": "python",
+      "args": ["/ABSOLUTE/PATH/TO/anti-slop-studio-os/mcp_server/server.py"]
+    }
+  }
+}
+```
+
+That block alone gives the AI the gates, but it doesn't lock your other tools. The installer and `--print-config` add the lock.
 
 ## Port 2: your own apps
 
@@ -107,6 +136,7 @@ Agent A plans, Agent B builds, the eyes look at the result, and Agent C judges i
 result = studio.run("...")
 result.passed       # False if it still has problems after every re-do
 result.problems     # what is still wrong
+result.score        # the critic's overall score. 9.0 is needed, or set pass_score=
 result.redos, result.scores, result.assumptions, result.blueprint
 ```
 
@@ -144,14 +174,14 @@ const studio = Studio.claude();      // or Studio.openai({ model }), or Studio.l
 console.log((await studio.run("Write a 30-second TikTok script about my landlord")).text);
 ```
 
-**Cost:** one creative message uses at least three model calls, and up to about 16 for a script if every plan and draft is rejected. 3D and video can use about 22, because each draft is also looked at. Lower it with `max_redos` in Python or `maxRedos` in Node. `claude` and `openai` use your own API key.
+**Cost:** one creative message uses at least three model calls, and up to about 16 for a script if every plan and draft is rejected. 3D and video can use about 22, because each draft is also looked at. Lower it with `max_redos` and `pass_score` in Python, or `maxRedos` and `passScore` in Node. `claude` and `openai` use your own API key.
 
 ## Port 3: web chatbots and skills
 
 | Where | What to do |
 |---|---|
 | **Claude skills** | Upload [`anti-slop-studio-skill.zip`](connection_ports/web_skill/anti-slop-studio-skill.zip) |
-| **Claude Projects, Custom GPTs** | Paste [`PROJECT_INSTRUCTIONS.md`](connection_ports/web_skill/PROJECT_INSTRUCTIONS.md) into the instructions. Unzip the skill and upload its files as knowledge |
+| **Claude Projects, Custom GPTs** | Paste [`PROJECT_INSTRUCTIONS.md`](PROJECT_INSTRUCTIONS.md) into the instructions. Unzip the skill and upload its files as knowledge |
 | **Open-source agents that read SKILL.md** | Clone this repo into the agent's skills folder. `SKILL.md` is at the top level |
 
 The AI then shows a `<Blueprint>` and a `<Critic_Score>` before the final work. Plain questions get a plain answer.
@@ -179,15 +209,17 @@ Put the settings in `~/.anti-slop-studio/critic.env`, which the installer create
 
 Set `STUDIO_CRITIC` to force one. Two more are possible: `command` runs your own program from `STUDIO_CRITIC_CMD`, and `host` lets the app review its own work. `host` breaks law 3, so it is never chosen for you, and the result is labelled as a self-review.
 
+**The pass mark is 9.0**, which is strict on purpose. Many good drafts will need several re-dos, and some will be released with problems. Set `STUDIO_PASS_SCORE=8.5` in `critic.env` if it costs you too much time or credit.
+
 Each review sends the draft to that provider and uses your credit or plan. 3D and video use two calls per draft: one to look, one to judge.
 
 ## Your controls
 
 ```bash
-python ~/.anti-slop-studio/app/mcp-server/tool_locks.py --status    # what is open and what is locked
-python ~/.anti-slop-studio/app/mcp-server/tool_locks.py --off       # switch the studio off
-python ~/.anti-slop-studio/app/mcp-server/tool_locks.py --on
-python ~/.anti-slop-studio/app/mcp-server/tool_locks.py --reset     # forget the current job
+python ~/.anti-slop-studio/app/mcp_server/tool_locks.py --status    # what is open and what is locked
+python ~/.anti-slop-studio/app/mcp_server/tool_locks.py --off       # switch the studio off
+python ~/.anti-slop-studio/app/mcp_server/tool_locks.py --on
+python ~/.anti-slop-studio/app/mcp_server/tool_locks.py --reset     # forget the current job
 ```
 
 Claude Code keeps one job per project. For it, run these with `CLAUDE_PROJECT_DIR` set to your project folder. The other apps share one job between them, so finish or reset one before you start a different one in another app.
@@ -204,7 +236,7 @@ They exit with 0 when clean, 1 when something failed, and 2 when nothing could b
 
 ## Make it yours
 
-The rulebooks are plain JSON in `layer2_veteran_vaults/`. Change a rule, a limit or a banned phrase and it applies to the next request. The numbers are starting defaults, not scientific laws.
+The rulebooks are plain JSON in `veteran_vaults/`. Change a rule, a limit or a banned phrase and it applies to the next request. The numbers are starting defaults, not scientific laws.
 
 ## Limits
 
@@ -219,31 +251,34 @@ The rulebooks are plain JSON in `layer2_veteran_vaults/`. Change a rule, a limit
 
 ```
 anti-slop-studio-os/
-├── SKILL.md                     # Port 3: drop-in skill
-├── state_machine.json           # Port 3: master state machine
-├── connection_ports/
-│   ├── mcp_installer/           # Port 1: one-command install for desktop and coding AIs
-│   ├── sdk/python/, sdk/node/   # Port 2: wrap any model
-│   └── web_skill/               # Port 3: project instructions and the zip to upload
-├── mcp-server/
-│   ├── interceptor.py           # MCP server, message hook and setup printer
-│   └── tool_locks.py            # Blueprint gate, tool lock and --wrap
-├── layer1_psychology/
+├── PROJECT_INSTRUCTIONS.md      # Master prompt for Claude Projects and Custom GPTs
+├── SKILL.md                     # Drop-in agent skill
+├── state_machine.json           # Every state, gate and exit
+├── mcp_server/
+│   ├── server.py                # The gates as MCP tools
+│   ├── interceptor.py           # The 5-gate state machine and the message hook
+│   ├── tool_locks.py            # Locks Blender, video and script tools until gate 3
+│   └── requirements.txt
+├── veteran_vaults/              # Gate 2
+│   ├── video_editing_pro.json
+│   ├── viral_script_pro.json
+│   └── blender_3d_game.json
+├── layer1_psychology/           # Gate 1
 │   ├── attention_model.md
 │   └── subtext_scanner.py
-├── layer2_veteran_vaults/
-│   ├── video_editing_pro.json
-│   ├── blender_3d_game.json
-│   └── viral_script_pro.json
-├── layer3_blueprint_gate/
+├── layer3_blueprint_gate/       # Gate 3
 │   ├── blueprint_schema.json
-│   └── why_gate.py              # Law 1
-├── layer4_sandboxes/
-│   ├── loopback.py              # Law 2
+│   └── why_gate.py
+├── layer4_sandboxes/            # Gate 4
+│   ├── loopback.py
 │   ├── blender_render_check.py
 │   ├── video_playback_sim.py
 │   └── script_read_aloud.py
-└── layer5_ruthless_critic/
-    ├── director_persona.md
-    └── rejection_loop.py        # Law 3
+├── layer5_ruthless_critic/      # Gate 5
+│   ├── director_persona.md
+│   └── rejection_loop.py
+└── connection_ports/
+    ├── mcp_installer/           # Port 1
+    ├── sdk/python/, sdk/node/   # Port 2
+    └── web_skill/               # Port 3: the zip to upload
 ```

@@ -1,10 +1,60 @@
 {
+  "vault_name": "15-Year AAA Game Dev & Blender 3D Production Vault",
+  "core_philosophy": "Every polygon must earn its place in the silhouette or deformation. Graphics mean nothing without tactile physics and readable lighting.",
+  "modeling_and_topology_laws": [
+    "Zero N-Gons on Deforming/Subdivision Meshes: Maintain clean quad edge-flow around joints, bevels, and curved silhouettes; triangulate flat non-deforming surfaces cleanly.",
+    "Polygon Budget Discipline: Concentrate geometry on the primary silhouette and interactive focal points; keep background props optimized (200-2,000 tris).",
+    "Consistent Texel Density: Scale all UV islands uniformly so texture sharpness matches across adjacent surfaces with zero stretching.",
+    "Real-World Scale & Origin: Apply all transforms (Ctrl+A), keep character/prop origins grounded at (0,0,0), and model to real metric scale."
+  ],
+  "lighting_and_atmosphere_laws": [
+    "3-Point & Rim Separation: Separate foreground characters/objects from the background using strong rim/back lighting and value contrast.",
+    "Visual Guidance: Use warm vs. cool color temperature contrast and light pools to naturally guide the player's eye toward objectives without UI clutter.",
+    "Never use flat default grey lighting or blown-out pure white highlights."
+  ],
+  "game_feel_and_animation_laws": [
+    "Anticipation -> Action -> Follow-Through: Every attack, jump, or mechanical move requires wind-up frames, fast active frames, and weighted recovery.",
+    "Hit-Stop & Micro-Shake: Add 2 to 4 freeze-frames (hit-stop) and subtle directional camera impulse on heavy impacts so actions feel physical.",
+    "Responsive Input Cancel: Allow players to cancel recovery animations into dodges or movement so controls never feel sluggish."
+  ],
+  "anti_slop_ban_list": [
+    "unapplied scale or floating objects clipping through floors",
+    "messy boolean n-gon artifacts causing shading pinches",
+    "uniform plastic roughness across metal, wood, and skin",
+    "floaty weightless linear character movement without acceleration curves",
+    "flat evenly-lit scenes with zero shadow depth or focal contrast"
+  ],
+  "law_ids": {
+    "BL-T1": "topology law: no n-gons on deforming meshes",
+    "BL-T2": "topology law: polygon budget",
+    "BL-T3": "topology law: texel density",
+    "BL-T4": "topology law: real scale and origin",
+    "BL-A1": "lighting law: rim separation",
+    "BL-A2": "lighting law: visual guidance",
+    "BL-A3": "lighting law: no flat grey, no blown whites",
+    "BL-G1": "game feel law: anticipation, action, follow-through",
+    "BL-G2": "game feel law: hit-stop and micro-shake",
+    "BL-G3": "game feel law: input cancel"
+  },
+  "plan_ban_patterns": [
+    {
+      "regex": "linear\\s+(?:key\\w*|interpolation|movement|motion|f-?curves?)",
+      "problem": "linear, weightless movement"
+    },
+    {
+      "regex": "\\bturn-?table",
+      "problem": "a turntable presented as a shot"
+    },
+    {
+      "regex": "default\\s+(?:gr[ea]y|world|light\\w*|material)",
+      "problem": "default grey lighting or materials"
+    }
+  ],
   "vault": "blender_3d",
-  "title": "Blender and 3D game rulebook",
   "note": "Frame counts assume 24 fps unless stated. Convert them when the project runs at another rate. Numbers are studio defaults.",
   "limits": {
     "hit_stop_frames_min": 2,
-    "hit_stop_frames_max": 6,
+    "hit_stop_frames_max": 4,
     "constant_speed_variation_min": 0.08,
     "camera_mean_brightness_min": 0.03,
     "camera_mean_brightness_max": 0.92,
@@ -12,10 +62,11 @@
     "subject_coverage_max": 0.85,
     "ngon_share_max": 0.05,
     "camera_lens_min_mm": 18,
-    "camera_lens_max_mm": 135
+    "camera_lens_max_mm": 135,
+    "texel_density_ratio_max": 2.5
   },
   "rules": [
-    {"id": "BL-01", "area": "impact", "rule": "Freeze the attacker and the target for 2 to 6 frames on contact.", "why": "The pause is what tells the eye that something heavy was hit.", "apply": "Hold both poses on the contact frame. Light hit 2 frames, heavy hit 4 to 6. Let sparks, dust or camera shake keep moving."},
+    {"id": "BL-01", "area": "impact", "rule": "Freeze the attacker and the target for 2 to 4 frames on contact.", "why": "The pause is what tells the eye that something heavy was hit.", "apply": "Hold both poses on the contact frame. Light hit 2 frames, heavy hit 4. Let sparks, dust or camera shake keep moving."},
     {"id": "BL-02", "area": "impact", "rule": "Push past the contact pose, then settle.", "why": "A weapon that stops exactly on the target looks weightless.", "apply": "Overshoot for 1 to 3 frames, then ease into the rest pose over 6 to 12."},
     {"id": "BL-03", "area": "impact", "rule": "Shake the camera once, sharply, then let it decay.", "why": "Constant shake reads as noise. One decaying kick reads as force.", "apply": "Largest offset on the first frame after contact, roughly halved every 2 frames, along the direction of the hit."},
     {"id": "BL-04", "area": "weight", "rule": "Heavy things start slowly and stop slowly.", "why": "Mass is seen in how long it takes to change speed.", "apply": "Use more anticipation frames for heavier objects, and never leave linear keyframes on a body with weight."},
@@ -25,7 +76,7 @@
     {"id": "BL-08", "area": "camera", "rule": "Choose the lens for feeling, then place the camera.", "why": "Focal length changes how close and how powerful the subject feels.", "apply": "Wide and near for power or unease. 35 to 50 mm for natural. 85 mm and up for intimacy or isolation."},
     {"id": "BL-09", "area": "silhouette", "rule": "Every key pose must read as a solid black shape.", "why": "If the outline is unclear, detail and lighting can't rescue it.", "apply": "Check the silhouette render. Open gaps between arms, torso, legs and weapon."},
     {"id": "BL-10", "area": "lighting", "rule": "Light the edge first. Separate the subject from the background.", "why": "Readability in motion depends on contrast at the outline.", "apply": "Rim light, then key, then the least fill you can get away with. Turn each light off in turn to check that it does a job."},
-    {"id": "BL-11", "area": "lighting", "rule": "Motivate every light and give it a colour reason.", "why": "Even three-point lighting looks like a product viewer.", "apply": "Name the source for each light: window, fire, screen, sky. Let some areas fall into shadow."},
+    {"id": "BL-11", "area": "lighting", "rule": "Motivate every light and give it a colour reason.", "why": "Three-point lighting with no source in the scene looks like a product viewer.", "apply": "Name the source for each light: window, fire, screen, sky. Let some areas fall into shadow."},
     {"id": "BL-12", "area": "topology", "rule": "Use quads with edge loops around anything that bends.", "why": "Triangles and n-gons pinch when the mesh deforms.", "apply": "At least three loops at elbows, knees and fingers. Loops circle the eyes and mouth."},
     {"id": "BL-13", "area": "topology", "rule": "Spend polygons on the silhouette, not on flat areas.", "why": "The outline is what players see. Interior detail can live in the normal map.", "apply": "If removing an edge loop doesn't change the outline or the deformation, remove it."},
     {"id": "BL-14", "area": "topology", "rule": "Apply scale, fix normals and close holes before rigging or export.", "why": "Unapplied scale breaks physics, bevels and game-engine import.", "apply": "Scale reads 1, 1, 1. No non-manifold edges unless the surface is meant to be open."},

@@ -12,7 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 OUT = HERE / "anti-slop-studio-skill.zip"
-PARTS = ["SKILL.md", "state_machine.json", "layer1_psychology", "layer2_veteran_vaults", "layer3_blueprint_gate", "layer4_sandboxes",
+PARTS = ["SKILL.md", "PROJECT_INSTRUCTIONS.md", "state_machine.json", "layer1_psychology", "veteran_vaults", "layer3_blueprint_gate", "layer4_sandboxes",
          "layer5_ruthless_critic/director_persona.md"]
 
 
@@ -24,7 +24,7 @@ def build() -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         for file in sorted(files, key=lambda f: f.relative_to(ROOT).as_posix()):
-            info = zipfile.ZipInfo("anti-slop-studio/" + file.relative_to(ROOT).as_posix(), (2026, 1, 1, 0, 0, 0))  # fixed date: same input, same zip
+            info = zipfile.ZipInfo("anti-slop-studio-os/" + file.relative_to(ROOT).as_posix(), (2026, 1, 1, 0, 0, 0))  # fixed date: same input, same zip
             info.external_attr, info.create_system = 0o644 << 16, 3
             archive.writestr(info, file.read_bytes().replace(b"\r\n", b"\n"), zipfile.ZIP_STORED)
     return buffer.getvalue()

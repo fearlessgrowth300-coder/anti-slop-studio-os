@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from ._engine import ROOT, interceptor, loopback, rejection_loop, why_gate
+from ._engine import interceptor, loopback, rejection_loop, why_gate
 
 Ask = Callable[[str, str, list], str]
 MAX_PLANS = 4
@@ -20,16 +20,16 @@ ORDER = ("viral_script", "blender_3d", "video_editing")
 
 PLANNER = ("You are the planner in a creative studio. You decide what gets made and why. You never make it yourself. "
            "Answer with one JSON object that fits the blueprint form, and nothing else.")
-BUILDER = ("You are the builder in a creative studio. A blueprint has been approved. Follow it move by move, obey the rulebook, and use nothing "
+BUILDER = ("You are the builder in a creative studio. A blueprint has been approved. Follow it action by action, obey the vault, and use nothing "
            "from the ban-list. Answer with the finished work only: no introduction, no explanation, no closing remarks.")
 OUTPUTS = {
-    "viral_script": "Write the full script as it will be spoken, with exactly one paragraph for each 'paragraph' move in the blueprint, in that order, and an "
+    "viral_script": "Write the full script as it will be spoken, with exactly one paragraph for each 'paragraph' action in the blueprint, in that order, and an "
                     "empty line between paragraphs. Put stage directions in [square brackets] inside the paragraph they belong to.",
     "blender_3d": "Write one complete Blender Python (bpy) script that builds the whole scene from an empty file, with camera, lights, materials and "
                   "keyframes. Give every object the object_name it has in the blueprint, and create no other objects. Don't save or render, because the "
                   "studio does that. Answer with the code only.",
     "video_editing": "Write the full edit as a cut list: for each shot the source, in and out times, the sound, and any text on screen. "
-                     "Cut only at the seconds of the 'cut' moves in the blueprint.",
+                     "Cut only at the seconds of the 'cut' actions in the blueprint.",
 }
 
 
@@ -45,6 +45,7 @@ class Result:
     path: str | None = None                         # the rendered file, when there is one
     problems: list[str] = field(default_factory=list)
     redos: int = 0
+    score: float | None = None                      # the critic's overall score, None if a measured problem stopped it first
     scores: dict[str, float] = field(default_factory=dict)
     assumptions: list[str] = field(default_factory=list)
     blueprint: dict | None = None
@@ -75,14 +76,16 @@ class Studio:
     critic:     the same kind of function for the rival AI. Defaults to ask. A different model judges more independently.
     eyes:       the same kind of function for looking at pictures of 3D and video work. Needs a model that can see. Defaults to ask.
     render:     function(draft_text, blueprint) -> path of a .blend or video file. Needed for 3D and video work.
+    pass_score: the overall score from 1 to 10 that a draft needs. 9.0 unless you change it.
     max_redos:  re-dos allowed for each piece of work before it is released with its problems listed.
     on_event:   function(name, details), called as work moves along.
     """
 
     def __init__(self, ask: Ask, *, critic: Ask | None = None, eyes: Ask | None = None, render: Callable[[str, dict], str] | None = None,
-                 max_redos: int = rejection_loop.MAX_REDOS, on_event: Callable[[str, dict], Any] | None = None):
+                 pass_score: float | None = None, max_redos: int = rejection_loop.MAX_REDOS, on_event: Callable[[str, dict], Any] | None = None):
         self.ask, self.critic, self.eyes, self.render = ask, critic or ask, eyes or ask, render
         self.max_redos = max_redos
+        self.pass_score = rejection_loop.pass_score() if pass_score is None else pass_score
         self.on_event = on_event or (lambda name, details: None)
 
     # ------------------------------------------------------------ ready-made models
@@ -223,9 +226,9 @@ class Studio:
     def build(self, state: dict) -> dict:
         """Agent B. Sees the blueprint, the rulebook and the critic's last notes."""
         topic, blueprint = self._topic(state), state["blueprint"]
-        vault = {k: v for k, v in why_gate.load_vault(topic).items() if k != "banned_patterns"}
+        vault = interceptor.vault_text(topic)
         parts = [f"<USER_MESSAGE>\n{state['job']['message']}\n</USER_MESSAGE>", f"<BLUEPRINT>\n{json.dumps(blueprint, ensure_ascii=False)}\n</BLUEPRINT>",
-                 f"<RULEBOOK>\n{json.dumps(vault, ensure_ascii=False)}\n</RULEBOOK>"]
+                 f"<VETERAN_VAULT>\n{vault}\n</VETERAN_VAULT>"]
         for name, part in state["parts"].items():
             parts.append(f"<FINISHED topic=\"{name}\">\n{part.text}\n</FINISHED>")
         if state["feedback"]:
@@ -259,7 +262,7 @@ class Studio:
         outcome = rejection_loop.decide(attempts, verdict, self.max_redos)
         problems = [f"{f.get('where', '')}: {f['problem']}" + (f". {f['evidence']}" if f.get("evidence") and f["evidence"] != "measured by the sandbox" else "")
                     + (f" Fix: {f['fix']}" if f.get("fix") else "") for f in verdict["failures"]]
-        self.on_event("verdict", {"topic": topic, "action": outcome["action"], "scores": verdict["scores"], "problems": problems})
+        self.on_event("verdict", {"topic": topic, "action": outcome["action"], "score": verdict.get("score"), "scores": verdict["scores"], "problems": problems})
         if outcome["action"] == "redo":
             keep = f"\nKeep this: {verdict['strongest_moment']}" if verdict["strongest_moment"] else ""
             return {"attempts": attempts, "feedback": "\n".join(problems) + keep}
@@ -267,7 +270,7 @@ class Studio:
         best = outcome.get("best_attempt", len(attempts)) - 1
         chosen, judged = state["drafts"][best], attempts[best]
         part = Result(text=chosen["text"], path=chosen["path"], passed=outcome["action"] == "pass", used_studio=True, redos=outcome["redo"],
-                      scores=judged["scores"], problems=[f"{f.get('where', '')}: {f['problem']}" for f in judged["failures"]], blueprint=blueprint)
+                      score=judged.get("score"), scores=judged["scores"], problems=[f"{f.get('where', '')}: {f['problem']}" for f in judged["failures"]], blueprint=blueprint)
         return {"parts": {**state["parts"], topic: part}, "index": state["index"] + 1, "drafts": [], "attempts": [], "feedback": ""}
 
     def next_step(self, state: dict) -> str:
@@ -279,7 +282,7 @@ class Studio:
         whole = Result(text=last.text if len(parts) == 1 else "\n\n".join(f"## {name}\n\n{part.text}" for name, part in parts.items()),
                        path=next((p.path for p in reversed(list(parts.values())) if p.path), None), passed=all(p.passed for p in parts.values()),
                        used_studio=True, problems=[x for p in parts.values() for x in p.problems], redos=sum(p.redos for p in parts.values()),
-                       scores=last.scores, assumptions=state["blueprint"]["subtext"].get("assumptions", []), blueprint=state["blueprint"],
+                       score=min((p.score for p in parts.values() if p.score is not None), default=None), scores=last.scores, assumptions=state["blueprint"]["subtext"].get("assumptions", []), blueprint=state["blueprint"],
                        parts=parts if len(parts) > 1 else {})
         self.on_event("done", {"passed": whole.passed, "redos": whole.redos})
         return whole
@@ -330,10 +333,10 @@ class Studio:
         raise StudioError("The vision model did not answer the questions in 3 tries. Pass eyes= with a model that can see images.")
 
     def _verdict(self, packet: str, images: list[str]) -> dict:
-        persona = (ROOT / "layer5_ruthless_critic" / "director_persona.md").read_text(encoding="utf-8")
+        persona = rejection_loop.persona(self.pass_score)
         for _ in range(3):  # each try is the same cold question, never a continued chat
             try:
-                return rejection_loop.parse_verdict(self._call(self.critic, persona, packet, images))
+                return rejection_loop.parse_verdict(self._call(self.critic, persona, packet, images), self.pass_score)
             except rejection_loop.CriticError:
                 continue
         raise StudioError("The critic did not give a usable verdict in 3 tries.")

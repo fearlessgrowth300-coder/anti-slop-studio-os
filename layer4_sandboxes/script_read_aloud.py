@@ -18,7 +18,7 @@ import re
 import sys
 from pathlib import Path
 
-VAULT = Path(__file__).resolve().parent.parent / "layer2_veteran_vaults" / "viral_script_pro.json"
+VAULT = Path(__file__).resolve().parent.parent / "veteran_vaults" / "viral_script_pro.json"
 
 ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
         "sixteen seventeen eighteen nineteen").split()
@@ -136,6 +136,8 @@ def longest_breath(sentence: str) -> int:
 def analyse(text: str, target_seconds: float | None = None, holds: list | None = None) -> dict:
     vault = json.loads(VAULT.read_text(encoding="utf-8"))
     lim = vault["limits"]
+    listed = {item["phrase"] for item in vault["banned_phrases"]}
+    banned = vault["banned_phrases"] + [{"phrase": p, "instead": "Say the specific thing"} for p in vault.get("anti_slop_ban_list", []) if p.lower() not in listed]
     hard, warn, lines = [], [], []
     clock = 0.0
 
@@ -166,8 +168,8 @@ def analyse(text: str, target_seconds: float | None = None, holds: list | None =
     # Banned language
     for line in lines:
         low = line["text"].lower()
-        for item in vault["banned_phrases"]:
-            stem = re.escape(item["phrase"]).replace("\\ ", r"\s+")
+        for item in banned:
+            stem = re.escape(item["phrase"].lower()).replace("\\ ", r"[\s,]+")
             stem = stem[:-1] + r"(?:e[sd]?|ing)" if item["phrase"] in {"delve", "leverage", "revolutionize"} else stem
             if re.search(r"\b" + stem + r"\b", low):
                 note = f"{at(line)} uses \"{item['phrase']}\". Instead: {item['instead']}."

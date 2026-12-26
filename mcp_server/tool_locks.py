@@ -33,9 +33,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from layer3_blueprint_gate.why_gate import SCHEMA_PATH, VAULTS, WhyGateError, enforce, load_vault  # noqa: E402, F401
+from layer3_blueprint_gate.why_gate import VAULTS  # noqa: E402
 
-OPEN_STAGES = {"approved", "in_review", "redo", "passed", "released"}
+OPEN_STAGES = {"approved", "tested", "in_review", "redo", "passed", "released"}
 
 
 # ------------------------------------------------------------------- shared state
@@ -104,11 +104,15 @@ def _command_topic(command: str) -> str | None:
     return None
 
 
+OWN_TOOLS = {"start_studio_pipeline", "start_new_studio_session", "check_tool_unlock_status", "get_review_result", "gate_1_human_psychology",
+             "gate_2_load_veteran_vault", "gate_3_lock_blueprint", "gate_4_sensory_sandbox", "gate_5_ruthless_critic"}
+
+
 def tool_topic(tool: str, args: dict, job: dict | None) -> str | None:
     """Return the topic a tool call produces work for, or None when it isn't ours to lock."""
     parts = tool.split("__")
     server, short = ("__".join(parts[1:-1]), parts[-1]) if tool.startswith("mcp__") and len(parts) > 2 else ("", tool)
-    if short.startswith("studio_") or short == "start_studio_pipeline":
+    if short in OWN_TOOLS:
         return None
     if short.lower() in SHELL_TOOLS:
         return _command_topic(str(args.get("command", "")))
@@ -146,13 +150,13 @@ def check(tool: str, args: dict | None = None, topic: str | None = None) -> tupl
         return True, "not a locked tool"
     if not job:
         return False, (f"LOCKED: {tool} makes {topic} work and no job is open. Call start_studio_pipeline with the user's exact message, "
-                       "then studio_submit_blueprint.")
+                       "then go through gates 1, 2 and 3.")
     if topic not in job["topics"]:
-        return False, (f"LOCKED: the open job covers {', '.join(job['topics'])}, not {topic}. Submit a new blueprint with {topic} "
-                       "added to topics.")
+        return False, (f"LOCKED: the open job covers {', '.join(job['topics'])}, not {topic}. Load its vault with gate_2_load_veteran_vault, then "
+                       "lock a new blueprint that includes {topic}.")
     if job["stage"] not in OPEN_STAGES:
-        return False, (f"LOCKED: job {job['id']} has no approved blueprint. Fill in the form from start_studio_pipeline and call "
-                       "studio_submit_blueprint. Do not look for another way to make this.")
+        return False, (f"LOCKED at gate {job.get('gate', 0)} of 5: job {job['id']} has no approved blueprint. Finish gates 1, 2 and 3. "
+                       "Do not look for another way to make this.")
     return True, "blueprint approved"
 
 

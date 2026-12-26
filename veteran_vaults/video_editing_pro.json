@@ -1,6 +1,80 @@
 {
+  "vault_name": "15-Year Broadcast & Film Editing Master Vault",
+  "core_philosophy": "Cutting is emotional rhythm, not mechanical silence removal. Never sacrifice emotion for technical perfection.",
+  "weighted_cut_hierarchy": {
+    "1_emotion": {
+      "weight_percent": 51,
+      "rule": "Does this cut preserve or amplify the emotional truth of the moment? Hold on reactions when tension peaks."
+    },
+    "2_story": {
+      "weight_percent": 23,
+      "rule": "Every single cut must reveal new narrative information or shift perspective."
+    },
+    "3_rhythm": {
+      "weight_percent": 10,
+      "rule": "Cut on musical/vocal cadence like telling a joke. Fast cuts for chaos; held beats for suspense."
+    },
+    "4_eye_trace": {
+      "weight_percent": 7,
+      "rule": "Track where the viewer's eye is focused in Shot A and place the focal point of Shot B in that exact screen zone."
+    },
+    "5_2d_screen_plane": {
+      "weight_percent": 5,
+      "rule": "Respect the 180-degree axis and clean composition unless intentionally disorienting the audience."
+    },
+    "6_3d_spatial_continuity": {
+      "weight_percent": 4,
+      "rule": "Lowest priority. Sacrifice spatial continuity immediately if it saves emotion or rhythm."
+    }
+  },
+  "broadcast_motion_graphics_laws": [
+    "J-Cuts and L-Cuts: Lead with audio 0.5 to 1.5 seconds before visual cuts to hide edit seams and create natural flow.",
+    "Motion Physics: Never use linear keyframes. Apply exponential ease-out curves so graphics arrive with weight and settle smoothly.",
+    "One-Focal-Point Rule: Never animate background elements, captions, and pop-up charts simultaneously.",
+    "Tactile Sound Design: Every motion graphic entrance requires subtle, low-volume foley (soft whoosh, mechanical click, sub-drop) mixed -18dB to -24dB under dialogue."
+  ],
+  "anti_slop_ban_list": [
+    "chopping dramatic pauses before a punchline",
+    "random zoom-ins without emotional emphasis",
+    "generic flashing yellow word-by-word captions covering the face",
+    "loud overused stock whoosh on every single cut",
+    "unmotivated stock B-roll that literally repeats the speaker's exact noun"
+  ],
+  "law_ids": {
+    "VE-M1": "weighted_cut_hierarchy: emotion, 51%",
+    "VE-M2": "weighted_cut_hierarchy: story, 23%",
+    "VE-M3": "weighted_cut_hierarchy: rhythm, 10%",
+    "VE-M4": "weighted_cut_hierarchy: eye trace, 7%",
+    "VE-M5": "weighted_cut_hierarchy: 2D screen plane, 5%",
+    "VE-M6": "weighted_cut_hierarchy: 3D continuity, 4%",
+    "VE-L1": "broadcast law: J-cuts and L-cuts",
+    "VE-L2": "broadcast law: motion physics",
+    "VE-L3": "broadcast law: one focal point",
+    "VE-L4": "broadcast law: tactile sound design"
+  },
+  "plan_ban_patterns": [
+    {
+      "regex": "word[- ]by[- ]word\\s+(?:\\w+\\s+)?captions?",
+      "problem": "flashing word-by-word captions"
+    },
+    {
+      "regex": "whoosh\\w*\\s+(?:on|at|for|with)\\s+(?:every|each|all)|(?:every|each)\\s+(?:single\\s+)?(?:cut|transition)\\b[^.]{0,30}whoosh",
+      "problem": "a whoosh on every cut"
+    },
+    {
+      "regex": "random\\s+zoom|zoom\\w*\\s+(?:in\\s+)?(?:on|at)\\s+(?:every|each)",
+      "problem": "zooms without emotional emphasis"
+    },
+    {
+      "regex": "\\bstock\\s+(?:b-?roll|footage)",
+      "problem": "stock B-roll"
+    },
+    {
+      "regex": "linear\\s+(?:key\\w*|interpolation|easing|motion)",
+      "problem": "linear keyframes"
+    }
+  ],
   "vault": "video_editing",
-  "title": "Video editing rulebook",
   "note": "Numbers are studio defaults for short-form video, not universal laws. Break one on purpose and explain it in the blueprint.",
   "limits": {
     "first_visual_change_max_s": 3.0,
@@ -24,10 +98,10 @@
     {"id": "VE-06", "area": "focal_point", "rule": "Match the eye position across a cut.", "why": "If the viewer has to search for the subject, the first frames of the new shot are lost.", "apply": "Put the next subject near where the last one left the frame, or jump far on purpose to jolt."},
     {"id": "VE-07", "area": "focal_point", "rule": "Text never competes with a face or an action.", "why": "People read or watch. They do not do both.", "apply": "Bring text in after the action settles, keep it to one idea, and leave it long enough to read twice."},
     {"id": "VE-08", "area": "sound", "rule": "Cut the sound first, then the picture.", "why": "Bad sound feels broken sooner than an imperfect image does.", "apply": "Play the edit with your eyes closed. If the story is lost, fix the sound before anything else."},
-    {"id": "VE-09", "area": "sound", "rule": "Let the next shot's sound arrive before its picture, or let the last sound linger.", "why": "Overlapping sound hides the cut and pulls the viewer forward.", "apply": "Use J-cuts for anticipation and L-cuts for aftermath. Offset by 4 to 12 frames as a starting point."},
+    {"id": "VE-09", "area": "sound", "rule": "Let the next shot's sound arrive before its picture, or let the last sound linger.", "why": "Overlapping sound hides the cut and pulls the viewer forward.", "apply": "Use J-cuts for anticipation and L-cuts for aftermath. Lead with the sound by 0.5 to 1.5 seconds."},
     {"id": "VE-10", "area": "sound", "rule": "Use silence as a hit.", "why": "Loudness is only felt next to quiet.", "apply": "Drop music for a short beat before the most important moment. Keep room tone so it doesn't feel like an error."},
-    {"id": "VE-11", "area": "sound", "rule": "Every sound effect needs a visible cause or a story reason.", "why": "Unmotivated whooshes tell people they are watching a template.", "apply": "For each effect, name the thing that made the sound. If nothing did, delete it."},
-    {"id": "VE-12", "area": "movement", "rule": "Move the camera or scale only when attention needs to move.", "why": "A zoom says 'this matters now'. Said constantly, it means nothing.", "apply": "Tie each push-in to a specific word or look, and ease it. No repeating zoom pattern."},
+    {"id": "VE-11", "area": "sound", "rule": "Every sound effect needs a visible cause or a story reason.", "why": "Unmotivated whooshes tell people they are watching a template.", "apply": "For each effect, name the thing that made the sound. A graphic arriving on screen counts. If nothing did, delete it."},
+    {"id": "VE-12", "area": "movement", "rule": "Move the camera or scale only when attention needs to move.", "why": "A zoom says 'this matters now'. Said constantly, it means nothing.", "apply": "Tie each push-in to a specific word or look, and ease it out so it settles. No repeating zoom pattern."},
     {"id": "VE-13", "area": "structure", "rule": "Give a new reason to stay before the last one runs out.", "why": "Attention drops right after a payoff.", "apply": "Mark each payoff on the timeline and place the next open question just before it."},
     {"id": "VE-14", "area": "structure", "rule": "End on the strongest frame and stop.", "why": "Every second after the payoff weakens it.", "apply": "Delete the outro. If a call to action is needed, put it inside the final beat."},
     {"id": "VE-15", "area": "colour", "rule": "Grade to separate the subject and hold one mood.", "why": "A preset look flattens skin and makes unrelated shots feel fake.", "apply": "Match exposure and white balance first. Then protect skin, then set the mood."}

@@ -4,7 +4,7 @@ from pathlib import Path
 
 _here = Path(__file__).resolve().parent
 ROOT = _here / "_studio" if (_here / "_studio").is_dir() else _here.parents[3]
-for folder in (ROOT, ROOT / "mcp-server"):
+for folder in (ROOT, ROOT / "mcp_server"):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
 

@@ -25,7 +25,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-VAULT = Path(__file__).resolve().parent.parent / "layer2_veteran_vaults" / "blender_3d_game.json"
+VAULT = Path(__file__).resolve().parent.parent / "veteran_vaults" / "blender_3d_game.json"
 SIZE = 400
 
 
@@ -130,19 +130,51 @@ def inside(args) -> None:
         tris = sum(len(f.verts) == 3 for f in bm.faces)
         loose = sum(not e.is_manifold for e in bm.edges)
         bm.free()
-        deforms = any(m.type == "ARMATURE" for m in o.modifiers)
+        deforms = any(m.type in {"ARMATURE", "SUBSURF"} for m in o.modifiers)
         mesh_report.append({"name": o.name, "faces": faces, "tris": tris, "ngons": ngons, "non_manifold_edges": loose,
                             "scale": [round(s, 3) for s in o.scale], "deforms": deforms, "materials": len(o.data.materials)})
         if ngons and deforms:
-            hard.append(f"{o.name} bends with a rig but has {ngons} n-gons. They will pinch.")
+            hard.append(f"{o.name} is rigged or subdivided but has {ngons} n-gons. They will pinch.")
         elif faces and ngons / faces > lim["ngon_share_max"]:
             warn.append(f"{o.name}: {ngons} of {faces} faces are n-gons.")
         if loose:
             warn.append(f"{o.name}: {loose} non-manifold edges. Fine for open surfaces, a problem for solid ones.")
         if any(abs(s - 1) > 0.001 for s in o.scale):
-            warn.append(f"{o.name}: scale is not applied {[round(s, 2) for s in o.scale]}.")
+            hard.append(f"{o.name}: scale is not applied {[round(s, 2) for s in o.scale]}. Apply it (Ctrl+A, Scale).")
         if not any(o.data.materials):
             warn.append(f"{o.name} has no material.")
+
+    # ---- plastic look: every material with the same plain roughness
+    roughness = {}
+    for m in {m for o in subject for m in o.data.materials if m and m.node_tree}:
+        for node in m.node_tree.nodes:
+            if node.type == "BSDF_PRINCIPLED" and not node.inputs["Roughness"].is_linked:
+                roughness[m.name] = round(node.inputs["Roughness"].default_value, 2)
+    if len(roughness) > 1 and len(set(roughness.values())) == 1:
+        warn.append(f"All {len(roughness)} materials have the same plain roughness ({next(iter(roughness.values()))}), which looks like plastic.")
+
+    # ---- texel density: how much texture each square metre gets, compared between objects
+    density = {}
+    for o in subject:
+        layer = o.data.uv_layers.active
+        if not layer:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bm.transform(o.matrix_world)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        uv = bm.loops.layers.uv[layer.name]
+        flat = 0.0
+        for f in bm.faces:
+            a, b, c = (loop[uv].uv for loop in f.loops)
+            flat += abs((b - a).cross(c - a)) / 2
+        area = sum(f.calc_area() for f in bm.faces)
+        bm.free()
+        if flat > 0 and area > 0:
+            density[o.name] = round(math.sqrt(flat / area), 3)
+    if len(density) > 1 and max(density.values()) / min(density.values()) > lim["texel_density_ratio_max"]:
+        sharp, soft = max(density, key=density.get), min(density, key=density.get)
+        warn.append(f"Texture sharpness doesn't match: {sharp} gets {density[sharp] / density[soft]:.1f} times the texel density of {soft}.")
 
     # ---- movement, sampled frame by frame so it works with every action type
     fps = scene.render.fps / scene.render.fps_base
@@ -360,7 +392,7 @@ def inside(args) -> None:
     objects = [{"name": o.name, "groups": [p.name for p in _parents(o)] + [c.name for c in o.users_collection if c != scene.collection]}
                for o in scene.objects if o.type in {"MESH", "CURVE", "SURFACE", "META", "FONT"} and o.name not in hidden_before]
     finish(objects=objects, floor=floor_report, blender=bpy.app.version_string, engine=engine, fps=round(fps, 2), frame_range=[first, last], subject=[o.name for o in subject],
-           meshes=mesh_report, lights=lights, camera=cam_report, motion=motion[:12], images=images, image_guide="; ".join(guide))
+           meshes=mesh_report, texel_density=density, roughness=roughness, lights=lights, camera=cam_report, motion=motion[:12], images=images, image_guide="; ".join(guide))
 
 
 def main() -> int:

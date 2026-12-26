@@ -1,0 +1,567 @@
+#!/usr/bin/env python3
+"""The core state machine: reads each message, and opens one gate at a time.
+
+    gate 1  human psychology      subtext, hook and boredom risks are mapped
+    gate 2  veteran vault         the rulebook for every topic of the job is loaded
+    gate 3  blueprint             every action has a human_reason. Blender, video and script tools open here
+    gate 4  sensory sandbox       the real draft is measured, compared with the plan and looked at
+    gate 5  ruthless critic       a separate AI with no memory scores it. It needs 9.0
+
+server.py offers the gates as MCP tools. This file can also be run:
+
+    python mcp_server/interceptor.py --hook                   message hook (reads stdin)
+    python mcp_server/interceptor.py --print-config claude-code
+                                                              ready-to-paste setup, also for
+                                                              claude-desktop, cursor, openai-agents
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sys
+import time
+import uuid
+from enum import IntEnum
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+for folder in (HERE, ROOT):
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
+
+import tool_locks as locks  # noqa: E402
+from layer1_psychology.subtext_scanner import media_kind, scan  # noqa: E402
+from layer3_blueprint_gate import why_gate  # noqa: E402
+from layer4_sandboxes import loopback  # noqa: E402
+from layer5_ruthless_critic import rejection_loop as loop  # noqa: E402
+
+# ----------------------------------------------------------- reading the message
+
+MAKING = re.compile(r"\b(?:make|create|build|write|edit|cut|generate|render|design|animate|model|sculpt|rig|produce|film|shoot|draft|"
+                    r"script|fix|improve|redo|finish|need|want|give me|turn .{1,60} into|help)\b", re.I)
+NEW_PIECE = re.compile(r"\b(?:make|create|build|write|edit|generate|render|design|animate|model|produce|draft|need|want|give)\b"
+                       r"(?:\s+\w+){0,3}?\s+(?:a|an|another|new|\d+)\b", re.I)
+CODE_SCRIPT = re.compile(r"\b(?:python|bash|shell|node|javascript|typescript|sql|powershell|npm|cron|deploy\w*|automation|backend|migration)\b"
+                         r"|\.(?:py|sh|js|ts|sql)\b", re.I)
+TOPICS = {
+    "blender_3d": re.compile(r"\b(?:3-?d|blender|bpy|low-?poly|retopo\w*|rigging|hit-?stop|game[- ](?:asset|animation|character|prop|environment|cinematic)s?)\b", re.I),
+    "video_editing": re.compile(r"\b(?:videos?|reels?|tik ?toks?|youtube shorts?|montage|b-?roll|footage|trailers?|vlogs?|capcut|premiere pro|davinci|after effects|jump ?cuts?)\b", re.I),
+    "viral_script": re.compile(r"\b(?:voice-?overs?|ugc|talking[- ]head|screenplay|monologue|storytime|teleprompter|vsl|(?:viral|video|opening|scroll[- ]stopping) hooks?)\b", re.I),
+}
+REVISION = re.compile(r"\b(?:it|this|that|the (?:hook|opening|ending|intro|scene|shot|music|sound|camera|light\w*|pacing|cuts?|script|video|pose|hit))\b", re.I)
+EDITING = re.compile(r"\b(?:edit|cut|render|animate|export|film|shoot|assemble|footage|montage|b-?roll|clips?)\b", re.I)
+
+
+def find_topics(message: str) -> list[str]:
+    """Which rulebooks does this message need? Empty when nothing is being made."""
+    if not MAKING.search(message):
+        return []
+    topics = [t for t, pattern in TOPICS.items() if pattern.search(message)]
+    if re.search(r"\bscripts?\b", message, re.I) and not CODE_SCRIPT.search(message):
+        topics.append("viral_script")
+    # "Write a script for a TikTok video" asks for words. The video rulebook waits until there's an edit.
+    if "viral_script" in topics and "video_editing" in topics and not EDITING.search(message):
+        topics.remove("video_editing")
+    return sorted(set(topics))
+
+
+def new_job(message: str, media: list[str], topics: list[str]) -> dict:
+    return {"id": uuid.uuid4().hex[:8], "created": time.time(), "message": message, "notes": [], "media": media, "topics": sorted(topics),
+            "stage": "locked", "gate": 0, "psychology": None, "vaults": [], "tested": None, "blueprint": None, "attempts": {}, "done_topics": [], "review": None, "stop_blocks": 0}
+
+
+def intercept(message: str, media: list[str] | None = None, force_topics: list[str] | None = None) -> tuple[dict | None, bool]:
+    """Open or continue a job for this message. Returns (job, is_new)."""
+    state = locks.load_state()
+    job = state.get("job")
+    media = [m for m in media or [] if media_kind(m)]
+    if job and job["message"].strip() == message.strip() and job["stage"] != "passed":
+        new_media = [m for m in media if m not in job["media"]]
+        if new_media:
+            job["media"] += new_media
+            locks.save_state(state)
+        return job, False
+
+    topics = sorted(set(force_topics or find_topics(message)))
+    finished = not job or job["stage"] in {"passed", "released"}
+    if not topics:
+        if job and not finished:
+            job["notes"].append(message[:2000])
+            locks.save_state(state)
+            return job, False
+        if job and time.time() - job["created"] < 86400 and MAKING.search(message) and REVISION.search(message) and not CODE_SCRIPT.search(message):
+            # "Make the ending slower" after delivery: same plan, but the new version is reviewed again.
+            job.update(stage="approved", tested=None, done_topics=[], attempts={}, had_release=False)
+            job["notes"].append(message[:2000])
+            locks.save_state(state)
+            return job, False
+        return None, False
+    if not finished and set(topics) <= set(job["topics"]) and not NEW_PIECE.search(message):
+        job["notes"].append(message[:2000])
+        job["media"] += [m for m in media if m not in job["media"]]
+        locks.save_state(state)
+        return job, False
+
+    job = new_job(message, media, topics)
+    state["job"] = job
+    locks.save_state(state)
+    return job, True
+
+
+# ------------------------------------------------------------ what the AI is told
+
+def opening_brief(job: dict) -> str:
+    """What start_studio_pipeline returns: only what gate 1 needs. The rest is handed over gate by gate."""
+    reading = scan(job["message"], job["media"])
+    gate = gate_of(job)
+    head = f"JOB {job['id']} | gate {int(gate)} of 5 ({gate.name}) | topics: {', '.join(job['topics'])}"
+    if gate >= StudioGate.PSYCHOLOGY_MAPPED:
+        return head + f"\nThis message belongs to the open job. {next_step(job)}"
+    return "\n\n".join([
+        head, "Making is locked. Go through the gates in order.",
+        "WHAT THE MESSAGE SHOWS\n" + json.dumps(reading, indent=1, ensure_ascii=False),
+        (ROOT / "layer1_psychology" / "attention_model.md").read_text(encoding="utf-8"),
+        "NEXT: call gate_1_human_psychology. If the request can't be planned without an answer from the user, ask them one question first.",
+    ])
+
+
+def full_brief(job: dict, submit: str, then: str) -> str:
+    """Gates 1 to 3 in one text, for the SDK's planner, which writes everything in a single answer."""
+    parts = ["Making is locked. Work through these in order.", "## GATE 1: SUBTEXT\n" + json.dumps(scan(job["message"], job["media"]), indent=1, ensure_ascii=False),
+             (ROOT / "layer1_psychology" / "attention_model.md").read_text(encoding="utf-8")]
+    parts += [f"## GATE 2: VETERAN VAULT {topic}\n{vault_text(topic)}" for topic in job["topics"]]
+    parts += [form_text(f"Fill this in and {submit}."), "## THEN\n" + then]
+    return "\n\n".join(parts)
+
+
+def vault_text(topic: str) -> str:
+    hidden = {"banned_patterns", "plan_ban_patterns"}
+    return json.dumps({k: v for k, v in why_gate.load_vault(topic).items() if k not in hidden}, ensure_ascii=False)
+
+
+def form_text(first: str) -> str:
+    return (f"## GATE 3: BLUEPRINT FORM\n{first} Every cut, object and paragraph needs its own human_reason. A vague one is refused.\n"
+            + why_gate.SCHEMA_PATH.read_text(encoding="utf-8"))
+
+
+def short_brief(job: dict, is_new: bool) -> str:
+    """The note added to a user message by the hook. Kept short because it is sent every time."""
+    if not is_new:
+        return (f"[Anti-Slop Studio] Job {job['id']} is open at gate {int(gate_of(job))} of 5. Topics: {', '.join(job['topics'])}. "
+                f"Treat this message as part of that job. {next_step(job)} If the change breaks the approved plan, lock an updated blueprint first.")
+    signals = scan(job["message"], job["media"])["signals"]
+    heard = "; ".join(f"{s['signal']} ({', '.join(s['evidence'])})" for s in signals) or "none found in the text"
+    return (
+        f"[Anti-Slop Studio] New job {job['id']}. Topics: {', '.join(job['topics'])}. Tools that make this kind of work are locked.\n"
+        f"Tone signals: {heard}.\n"
+        "Before making anything: call start_studio_pipeline with the user's exact message, then gates 1, 2 and 3 in order. After gate 3, make the "
+        "draft and take it through gates 4 and 5. Show the user only a draft that comes back PASSED or RELEASED.\n"
+        "If the user is only asking a question and nothing needs to be made, call start_new_studio_session and answer normally."
+    )
+
+
+# ---------------------------------------------------------------------- the gates
+
+class StudioGate(IntEnum):
+    LOCKED_START = 0
+    PSYCHOLOGY_MAPPED = 1
+    VETERAN_RULES_LOADED = 2
+    BLUEPRINT_APPROVED = 3
+    SANDBOX_TESTED = 4
+    CRITIC_PASSED = 5
+
+
+class GateError(PermissionError):
+    """A gate was called out of order, or without the evidence it needs."""
+
+
+DOMAINS = {"video": "video_editing", "script": "viral_script", "blender": "blender_3d"}
+
+
+def gate_of(job: dict | None) -> StudioGate:
+    if not job:
+        return StudioGate.LOCKED_START
+    if job["stage"] == "locked":
+        return StudioGate(job.get("gate", 0))
+    return {"approved": StudioGate.BLUEPRINT_APPROVED, "redo": StudioGate.BLUEPRINT_APPROVED, "tested": StudioGate.SANDBOX_TESTED,
+            "in_review": StudioGate.SANDBOX_TESTED}.get(job["stage"], StudioGate.CRITIC_PASSED)
+
+
+def missing_vaults(job: dict) -> list[str]:
+    return [name for name, topic in DOMAINS.items() if topic in job["topics"] and topic not in job["vaults"]]
+
+
+def next_step(job: dict) -> str:
+    if job["stage"] == "locked":
+        return {0: "Next: gate_1_human_psychology.", 1: f"Next: gate_2_load_veteran_vault for {', '.join(missing_vaults(job)) or 'each topic'}.",
+                2: "Next: gate_3_lock_blueprint."}[job.get("gate", 0)]
+    return {"approved": "Next: make the draft, then gate_4_sensory_sandbox.", "redo": "Next: fix the draft, then gate_4_sensory_sandbox.",
+            "tested": "Next: gate_5_ruthless_critic.", "in_review": "Next: gate_5_ruthless_critic with the self-review."}.get(job["stage"], "It is finished.")
+
+
+def fingerprint(path: Path | None, text: str | None) -> str:
+    return hashlib.sha256(path.read_bytes() if path else text.encode()).hexdigest()
+
+
+class AntiSlopInterceptor:
+    """The five gates. The state lives in a file, so the hooks, the tool lock and the MCP server always agree."""
+
+    def _job(self, needs: StudioGate, job_id: str | None = None) -> tuple[dict, dict]:
+        state = locks.load_state()
+        job = state.get("job")
+        if not job:
+            raise GateError("No job is open. Call start_studio_pipeline with the user's exact message first.")
+        if job_id and job["id"] != job_id:
+            raise GateError("The job was closed or replaced in the meantime, so this result was dropped.")
+        if gate_of(job) < needs:
+            raise GateError(f"LOCKED: this needs gate {int(needs)}, and the job is at gate {int(gate_of(job))}. {next_step(job)}")
+        return state, job
+
+    def start(self, message: str, media: list[str] | None = None, topics: list[str] | None = None) -> dict | None:
+        """Gate 0. Returns the job, or None when nothing is being made."""
+        topics = [DOMAINS.get(t, t) for t in topics or []]
+        bad = set(topics) - set(DOMAINS.values())
+        if bad:
+            raise GateError(f"Unknown topics: {', '.join(sorted(bad))}. Use {', '.join(DOMAINS)}.")
+        return intercept(message, media, topics)[0]
+
+    def reset(self) -> None:
+        state = locks.load_state()
+        state.pop("job", None)
+        locks.save_state(state)
+
+    def gate_1_map_psychology(self, emotional_truth: str, hook_trigger: str, boredom_risks: list[str]) -> str:
+        state, job = self._job(StudioGate.LOCKED_START)
+        settings = why_gate.gate_settings()
+        shallow = {**settings, "min_solid_words": settings["psychology_min_solid_words"]}
+        problems = []
+        for name, value, least in (("emotional_truth", emotional_truth, 20), ("hook_trigger", hook_trigger, 15)):
+            fault = f"is shorter than {least} characters" if len(value.strip()) < least else why_gate.vague(value, shallow)
+            if fault:
+                problems.append(f"{name} {fault}. Name the real tension, sarcasm, desire or curiosity in this request.")
+        if len([r for r in boredom_risks if len(r.split()) >= 3]) < 2:
+            problems.append("boredom_risks needs at least two exact moments where a person would lose interest.")
+        if problems:
+            raise GateError("GATE 1 REFUSED, too shallow:\n- " + "\n- ".join(problems))
+        job["psychology"] = {"emotional_truth": emotional_truth, "hook_trigger": hook_trigger, "boredom_risks": boredom_risks}
+        job["gate"] = max(job.get("gate", 0), 1)
+        locks.save_state(state)
+        return f"GATE 1 OPEN. {next_step(job)}"
+
+    def gate_2_load_veteran_vault(self, domain: str) -> str:
+        state, job = self._job(StudioGate.PSYCHOLOGY_MAPPED)
+        topic = DOMAINS.get(domain.lower().strip(), domain.lower().strip())
+        if topic not in DOMAINS.values():
+            raise GateError(f"Unknown domain '{domain}'. Choose from: {', '.join(DOMAINS)}.")
+        job["vaults"] = sorted({*job["vaults"], topic})
+        job["topics"] = sorted({*job["topics"], topic})
+        left = missing_vaults(job)
+        if not left and job["stage"] == "locked":
+            job["gate"] = 2
+        locks.save_state(state)
+        text = f"VETERAN VAULT ({topic})\n{vault_text(topic)}\n\n"
+        if left:
+            return text + f"This job also needs: {', '.join(left)}. Call gate_2_load_veteran_vault again."
+        return text + "GATE 2 OPEN. Next: gate_3_lock_blueprint.\n\n" + form_text(
+            "Fill this in and call gate_3_lock_blueprint. Build it on what you wrote in gate 1.")
+
+    def gate_3_lock_blueprint(self, blueprint: dict) -> str:
+        state, job = self._job(StudioGate.VETERAN_RULES_LOADED)
+        unread = [d for d, t in DOMAINS.items() if t in (blueprint.get("topics") or []) and t not in job["vaults"]]
+        if unread:
+            raise GateError(f"GATE 3 REFUSED: load the vault for {', '.join(unread)} in gate 2 first.")
+        try:
+            why_gate.enforce(blueprint, job)
+        except why_gate.WhyGateError as err:
+            raise GateError(f"GATE 3 REFUSED. {err}\n" + ("The earlier blueprint still stands." if job["blueprint"] else "Tools stay locked.")) from None
+        job.update(blueprint=blueprint, topics=sorted(blueprint["topics"]), stage="redo" if job["stage"] == "redo" else "approved", review=None, tested=None)
+        locks.save_state(state)
+        return ("GATE 3 OPEN. The tools for " + ", ".join(job["topics"]) + " are unlocked. Follow the plan action by action, then call gate_4_sensory_sandbox. "
+                "The finished work is compared with this plan: a cut, object or paragraph that isn't in it is rejected. If the plan has to change, lock a "
+                "new blueprint.")
+
+    def can_access_external_tools(self) -> bool:
+        """The same answer that the tool lock acts on."""
+        state = locks.load_state()
+        return locks.is_off(state) or gate_of(state.get("job")) >= StudioGate.BLUEPRINT_APPROVED
+
+    def check_gate_4(self, notes: str, path: str | None, text: str | None) -> tuple[dict, Path | None]:
+        """Refuse a bad gate 4 call at once, before anything slow starts."""
+        _, job = self._job(StudioGate.BLUEPRINT_APPROVED)
+        if (path is None) == (text is None):
+            raise GateError("GATE 4 REFUSED: pass the draft itself, either path or text. Notes alone prove nothing.")
+        file = Path(path).expanduser() if path else None
+        if file and not file.is_file():
+            raise GateError(f"There is no file at {file}.")
+        settings = why_gate.gate_settings()
+        fault = "are shorter than 30 characters" if len(notes.strip()) < 30 else why_gate.vague(notes, {**settings, "min_solid_words": 4})
+        if fault:
+            raise GateError(f"GATE 4 REFUSED: sensory_audit_notes {fault}. Open or read your draft and say what you saw, heard or tripped over, and where.")
+        return job, file
+
+    def gate_4_sensory_sandbox(self, job: dict, file: Path | None, text: str | None, subject: str | None = None,
+                               frames: list[int] | None = None) -> tuple[str, list[str]]:
+        """Measure the draft, hold it against the plan and have it looked at. Returns text and image paths."""
+        mark = fingerprint(file, text)
+        report, draft_text = run_sandbox(job, file, text, subject, frames)
+        kind = report["kind"]
+        if not COVERS[kind] & set(job["topics"]):
+            return f"This job needs {', '.join(job['topics'])}. A {kind} draft doesn't cover that.", []
+        shown = {k: v for k, v in report.items() if k not in {"images", "paragraphs"}}
+        head = f"SANDBOX ({kind})\n" + json.dumps(shown, indent=1, ensure_ascii=False) + "\n\n"
+        images = report["images"]
+        verdict, reviewer = loop.measured_rejection(report), "sandbox"
+        if verdict is None and images and loop.backend() != "host":
+            seen, receipt = loop.look(report)
+            head += f"LOOKED AT by a separate vision call ({receipt['by']}, call {receipt['call']}): {f'{len(seen)} problem(s)' if seen else 'no problems'} seen.\n\n"
+            verdict, reviewer = (loop.rejection(seen) if seen else None), "eyes"
+        state, job = self._job(StudioGate.BLUEPRINT_APPROVED, job["id"])
+        if verdict:
+            job["review"] = {"kind": kind, "reviewer": reviewer}
+            return head + "GATE 4: " + settle(state, verdict), images
+        job.update(stage="tested", tested={"kind": kind, "path": str(file) if file else None, "mark": mark, "report": report, "text": draft_text})
+        locks.save_state(state)
+        return head + "GATE 4 OPEN. Next: gate_5_ruthless_critic. Don't change the draft in between.", images
+
+    def check_gate_5(self) -> dict:
+        state, job = self._job(StudioGate.BLUEPRINT_APPROVED)
+        if job["stage"] not in {"tested", "in_review"}:
+            raise GateError("LOCKED: gate 5 needs a draft that got through gate 4. " + next_step(job))
+        tested = job["tested"]
+        if tested["path"] and (not Path(tested["path"]).is_file() or fingerprint(Path(tested["path"]), None) != tested["mark"]):
+            job.update(stage="approved", tested=None)
+            locks.save_state(state)
+            raise GateError("The draft was changed or moved after gate 4. Run gate_4_sensory_sandbox on the new version.")
+        return job
+
+    def gate_5_ruthless_critic(self, job: dict, verdict: dict | None = None) -> tuple[str, list[str]]:
+        """Have the tested draft judged. The maker can't bring its own score, unless the user switched self-review on."""
+        tested = job["tested"]
+        report, kind = tested["report"], tested["kind"]
+        packet = loop.cold_packet([job["message"], *job["notes"]], job["blueprint"], report, tested["text"])
+        if loop.backend() != "host":
+            judged = loop.judge_cold(packet, report["images"])
+            state, job = self._job(StudioGate.SANDBOX_TESTED, job["id"])
+            job["review"] = {"kind": kind, "reviewer": "critic"}
+            return settle(state, judged), []
+        state, job = self._job(StudioGate.SANDBOX_TESTED, job["id"])
+        if verdict is None:
+            job["stage"] = "in_review"
+            locks.save_state(state)
+            ask = ("SELF-REVIEW. The user set STUDIO_CRITIC to host, so you have to judge this yourself. Use a fresh sub-agent if you can, and give it only the "
+                   "material below. Then call gate_5_ruthless_critic again with the JSON as self_review.\n\n")
+            if report["images"]:
+                ask += "Also add an \"answers\" object to that JSON. " + loopback.build_prompt(report) + "\n\n"
+            return ask + loop.persona() + "\n\n" + packet, report["images"]
+        try:
+            seen = loopback.failures(verdict, kind) if kind in loopback.QUESTIONS else []
+            judged = loop.rejection(seen) if seen else loop.parse_verdict(verdict)
+        except (loop.CriticError, loopback.LoopbackError) as err:
+            raise GateError(f"VERDICT NOT ACCEPTED: {err}") from None
+        job["review"] = {"kind": kind, "reviewer": "host"}
+        return settle(state, judged), []
+
+    def status(self) -> dict:
+        state = locks.load_state()
+        job = state.get("job")
+        gate = gate_of(job)
+        out = {"external_tools_unlocked": self.can_access_external_tools(), "current_gate": int(gate), "gate_name": gate.name}
+        if locks.is_off(state):
+            return {**out, "message": "The user has switched the studio off."}
+        if not job:
+            return {**out, "message": "No job is open. Call start_studio_pipeline."}
+        used = {kind: sum(not a["passed"] for a in tries) for kind, tries in job["attempts"].items()}
+        return {**out, "job": job["id"], "topics": job["topics"], "done": job["done_topics"], "rejections": used, "pass_score": loop.pass_score(),
+                "critic": loop.backend() or "none, so nothing can be approved", "message": next_step(job)}
+
+
+# ------------------------------------------------------------------ message hook
+
+STANDING_ORDER = (
+    "[Anti-Slop Studio] This session is supervised. At the start of every user message, call start_studio_pipeline with their exact words "
+    "before you do anything else. If it says no studio work is needed, answer normally. Tools that make video, 3D or script work stay "
+    "locked until gate 3 approves a blueprint."
+)
+ALIASES = {"beforeSubmitPrompt": "UserPromptSubmit", "userPromptSubmitted": "UserPromptSubmit", "pre_user_prompt": "UserPromptSubmit",
+           "sessionStart": "SessionStart", "postToolUse": "PostToolUse", "stop": "Stop", "agentStop": "Stop"}
+
+
+def hook() -> int:
+    """Answer a hook event from any supported app. This hook adds information and never blocks a user's message."""
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        return 0
+    state = locks.load_state()
+    if locks.is_off(state):
+        return 0
+    raw = event.get("hook_event_name") or event.get("agent_action_name") or ""
+    name = ALIASES.get(raw, raw)
+
+    def say(text: str) -> None:
+        # additional_context is Cursor's name for it, additionalContext everybody else's.
+        print(json.dumps({"additional_context": text, "additionalContext": text,
+                          "hookSpecificOutput": {"hookEventName": name, "additionalContext": text}}))
+
+    if name == "SessionStart":
+        say(STANDING_ORDER)
+    elif name == "PostToolUse":
+        # A Blender server behind the lock already sends its own picture back. This covers one that isn't.
+        tool, args = locks.read_call(event)
+        if tool.startswith("mcp__") and locks.tool_topic(tool, args, None) == "blender_3d" and loopback.OPENING not in json.dumps(event.get("tool_response", "")):
+            say(f"[Anti-Slop Studio] Take a screenshot of the 3D viewport now. {loopback.questions_text('blender')}\nFix what you find before you go on.")
+    elif name == "UserPromptSubmit":
+        prompt = event.get("prompt") or (event.get("tool_info") or {}).get("user_prompt") or ""
+        files = [a.get("file_path") for a in event.get("attachments") or [] if isinstance(a, dict) and a.get("file_path")]
+        job, is_new = intercept(prompt, files)
+        if raw == "beforeSubmitPrompt":
+            print(json.dumps({"continue": True}))  # Cursor can't take extra text here. The job is open, so the lock is on.
+        elif job and job["stage"] not in {"passed", "released"}:
+            say(short_brief(job, is_new))
+    elif name == "Stop":
+        # Only a rejected or unreviewed draft keeps the AI working, and never more than three times in a row.
+        job = state.get("job")
+        if event.get("status") in {"aborted", "error"}:
+            return 0
+        if job and job["stage"] in {"redo", "tested", "in_review"} and job["stop_blocks"] < 3:
+            job["stop_blocks"] += 1
+            locks.save_state(state)
+            todo = {"redo": "Your draft was rejected. Fix the listed failures and call gate_4_sensory_sandbox again.",
+                    "tested": "Your draft passed gate 4 but nobody has judged it. Call gate_5_ruthless_critic.",
+                    "in_review": "Your draft is waiting for a self-review. Do it and call gate_5_ruthless_critic."}[job["stage"]]
+            reason = f"[Anti-Slop Studio] {todo} If you need something from the user, ask them and stop."
+            print(json.dumps({"followup_message": reason} if raw == "stop" else {"decision": "block", "reason": reason}))
+    return 0
+
+
+# -------------------------------------------------------------- draft and critique
+
+VIDEO_EXT = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi"}
+TEXT_EXT = {".txt", ".md", ".fountain"}
+COVERS = {"video": {"video_editing", "blender_3d"}, "blender": {"blender_3d"}, "script": {"viral_script"}}
+
+
+def run_sandbox(job: dict, path: Path | None, text: str | None, subject: str | None, frames: list[int] | None) -> tuple[dict, str | None]:
+    """Measure a draft, then hold it against the plan. Used by the MCP server and by the SDK."""
+    blueprint = job["blueprint"]
+    specs = blueprint["specs"]
+    holds, seconds = specs.get("intentional_holds", []), specs.get("total_seconds")
+    draft = None
+    if text is not None or path.suffix.lower() in TEXT_EXT:
+        from layer4_sandboxes import script_read_aloud
+        draft = text if text is not None else path.read_text(encoding="utf-8")
+        report = script_read_aloud.analyse(draft, seconds, holds)
+    elif path.suffix.lower() in VIDEO_EXT:
+        from layer4_sandboxes import video_playback_sim
+        report = video_playback_sim.analyse(path, seconds, holds, bool(specs.get("silent")), specs.get("aspect_ratio"))
+    elif path.suffix.lower() == ".blend":
+        from layer4_sandboxes import blender_render_check
+        report = blender_render_check.analyse(path, frames, subject)
+        planned = [c["object_name"] for c in specs.get("intentional_clipping", [])]
+        for sunk in (report.get("floor") or {}).get("sunk", []):
+            if not any(why_gate.fnmatchcase(sunk["object"], name) for name in planned):
+                report["hard_fails"].append(f"{sunk['object']} goes {sunk['depth_m']} m through the floor at frame {sunk['frame']}. Lift it, or list it in "
+                                            "specs.intentional_clipping with a reason.")
+    else:
+        raise ValueError(f"The sandbox can't open {path.suffix or 'this file'}. Submit a .blend, a video, or a .txt/.md script.")
+    report["hard_fails"] += why_gate.unexplained(report, blueprint)
+    return report, draft
+
+
+def settle(state: dict, verdict: dict) -> str:
+    """Apply a verdict to the job and say what happens next."""
+    job = state["job"]
+    review = job["review"]
+    result = loop.decide(job["attempts"].setdefault(review["kind"], []), verdict)
+    job["review"], job["tested"], job["stop_blocks"] = None, None, 0
+    problems = "\n".join(f"{i}. [{f.get('severity', 'major')}] {f.get('where', '')}: {f['problem']}"
+                         + (f"\n   Evidence: {f['evidence']}" if f.get("evidence") else "") + (f"\n   Fix: {f['fix']}" if f.get("fix") else "")
+                         for i, f in enumerate(verdict["failures"], 1))
+    keep = f"\nProtect this: {verdict['strongest_moment']}" if verdict["strongest_moment"] else ""
+    if result["action"] == "redo":
+        job["stage"] = "redo"
+        mark = f" It scored {verdict['score']:g}, and it needs {verdict['needed']:g}." if "score" in verdict else ""
+        out = (f"REJECTED.{mark} Re-do {result['redo']} of {loop.MAX_REDOS}. Don't show this draft to the user.\n{problems}{keep}\n"
+               "Fix the cause, not only the symptom, then call gate_4_sensory_sandbox again.")
+    else:
+        job["done_topics"] = sorted(set(job["done_topics"]) | COVERS[review["kind"]] & set(job["topics"]))
+        left = sorted(set(job["topics"]) - set(job["done_topics"]))
+        released = result["action"] == "release" or job.get("had_release", False)
+        job["had_release"] = released
+        job["stage"] = "approved" if left else ("released" if released else "passed")
+        if result["action"] == "pass":
+            out = f"PASSED after {result['redo']} re-do{'' if result['redo'] == 1 else 's'}."
+            if verdict["scores"]:
+                out += f" Overall {verdict['score']:g}. Parts: " + ", ".join(f"{k} {v}" for k, v in verdict["scores"].items()) + "."
+            if problems:
+                out += f"\nMinor notes:\n{problems}"
+        else:
+            out = (f"RELEASED WITH PROBLEMS. It still failed after {loop.MAX_REDOS} re-dos. Attempt {result['best_attempt']} was the strongest. "
+                   f"Show the user the work and tell them plainly that these problems remain:\n{problems}")
+        receipt = verdict.get("receipt")
+        if receipt:
+            out += f"\nJudged cold by a separate critic: {receipt['by']}, model {receipt['model']}, call {receipt['call']}."
+        elif review["reviewer"] == "host":
+            out += "\nTell the user this was a self-review, because STUDIO_CRITIC is set to host. No separate critic saw the work."
+        if verdict["cannot_judge"]:
+            out += "\nThe critic could not judge: " + "; ".join(map(str, verdict["cannot_judge"]))
+        assumed = job["blueprint"]["subtext"].get("assumptions")
+        if assumed and not left:
+            out += "\nTell the user what you assumed: " + "; ".join(assumed)
+        if left:
+            out += f"\nStill to submit for this job: {', '.join(left)}."
+    locks.save_state(state)
+    return out
+
+
+# ------------------------------------------------------------------------- setup
+
+def print_config(app: str) -> int:
+    python, me, lock, server = sys.executable, *(str(HERE / name) for name in ("interceptor.py", "tool_locks.py", "server.py"))
+    entry = {"command": python, "args": [server]}
+    wrapped = {"command": python, "args": [lock, "--wrap", "blender_3d", "--", "uvx", "mcp-for-blender"]}
+
+    def shell(*parts):
+        return " ".join(f'"{p}"' if " " in p or "\\" in p else p for p in parts)
+
+    if app == "claude-code":
+        hooks = {"hooks": {
+            "SessionStart": [{"hooks": [{"type": "command", "command": shell(python, me, "--hook")}]}],
+            "UserPromptSubmit": [{"hooks": [{"type": "command", "command": shell(python, me, "--hook")}]}],
+            "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": shell(python, lock, "--hook")}]}],
+            "PostToolUse": [{"matcher": "mcp__.*", "hooks": [{"type": "command", "command": shell(python, me, "--hook")}]}],
+            "Stop": [{"hooks": [{"type": "command", "command": shell(python, me, "--hook")}]}],
+        }}
+        print(f"1. Run this in your project:\n\n   claude mcp add anti-slop-studio-os -- {shell(python, server)}\n\n"
+              f"2. Merge this into .claude/settings.json in the same project:\n\n{json.dumps(hooks, indent=2)}")
+    elif app in {"claude-desktop", "cursor"}:
+        where = "claude_desktop_config.json" if app == "claude-desktop" else ".cursor/mcp.json"
+        print(f"Merge this into {where}, then restart the app.\n"
+              "The blender entry puts the lock in front of Blender's MCP server. It replaces any existing blender entry.\n"
+              "Leave it out if you don't use Blender.\n\n"
+              + json.dumps({"mcpServers": {"anti-slop-studio-os": entry, "blender": wrapped}}, indent=2))
+    elif app == "openai-agents":
+        from server import INSTRUCTIONS
+        print(f'''from agents import Agent
+from agents.mcp import MCPServerStdio
+
+# Use as: async with studio, blender: ...
+# Reviews can take minutes, so the timeout is long on purpose.
+studio = MCPServerStdio(params={json.dumps(entry)}, name="studio", client_session_timeout_seconds=900)
+blender = MCPServerStdio(params={json.dumps(wrapped)}, name="blender", client_session_timeout_seconds=300)
+
+agent = Agent(name="Maker", instructions={json.dumps(INSTRUCTIONS)}, mcp_servers=[studio, blender])''')
+    else:
+        print("Choose one: claude-code, claude-desktop, cursor, openai-agents", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--hook"]:
+        sys.exit(hook())
+    if sys.argv[1:2] == ["--print-config"]:
+        sys.exit(print_config(sys.argv[2] if len(sys.argv) > 2 else ""))
+    sys.exit(__doc__)

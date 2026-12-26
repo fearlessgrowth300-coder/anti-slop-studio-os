@@ -13,8 +13,8 @@ export const VENV = path.join(HOME, "venv");
 export const isWindows = process.platform === "win32";
 export const venvPython = path.join(VENV, isWindows ? "Scripts/python.exe" : "bin/python");
 
-const PARTS = ["mcp-server", "layer1_psychology", "layer2_veteran_vaults", "layer3_blueprint_gate", "layer4_sandboxes",
-  "layer5_ruthless_critic", "SKILL.md", "state_machine.json", "requirements.txt"];
+const PARTS = ["mcp_server", "layer1_psychology", "veteran_vaults", "layer3_blueprint_gate", "layer4_sandboxes",
+  "layer5_ruthless_critic", "SKILL.md", "state_machine.json", "PROJECT_INSTRUCTIONS.md"];
 
 export function run(command, args, options = {}) {
   return spawnSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options });
@@ -43,7 +43,7 @@ export function setup() {
   for (const part of PARTS) {
     fs.cpSync(path.join(PACKAGE_ROOT, part), path.join(APP, part), { recursive: true, filter: (f) => !f.includes("__pycache__") });
   }
-  const requirements = path.join(APP, "requirements.txt");
+  const requirements = path.join(APP, "mcp_server", "requirements.txt");
   const working = fs.existsSync(venvPython) && run(venvPython, ["-c", "import sys; sys.exit(sys.version_info < (3, 11))"]).status === 0;
   const python = working ? null : findPython();
   if (working || python) {

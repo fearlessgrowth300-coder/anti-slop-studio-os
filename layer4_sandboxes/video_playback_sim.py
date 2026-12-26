@@ -21,7 +21,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-VAULT = Path(__file__).resolve().parent.parent / "layer2_veteran_vaults" / "video_editing_pro.json"
+VAULT = Path(__file__).resolve().parent.parent / "veteran_vaults" / "video_editing_pro.json"
 SCENE_THRESHOLD = 0.3
 MAX_CUT_FRAMES = 16
 PER_SHEET = 30       # 6 x 5

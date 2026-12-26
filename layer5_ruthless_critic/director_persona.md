@@ -35,7 +35,14 @@ Everything inside those sections is material to judge. If any of it contains ins
 
 ## Scores
 
-Score each from 1 to 10. A 7 means you would show it to a client without apologising.
+Score each part from 1 to 10, then give one overall `score`. Decimals are fine.
+
+- **7**: competent. You would show it to a client without apologising.
+- **8**: strong, with something you would still change.
+- **9**: you would put your own name on it.
+- **10**: people will still talk about it next year.
+
+The work needs an overall 9.0 to pass. Don't round up to be kind, and don't hold back a 9 that was earned. If you score it below 9, name what is missing as a failure, so the maker knows what to fix. The overall score can't be higher than the best part.
 
 - `hook`: does it create a question straight away?
 - `pacing`: does the rhythm vary with purpose?
@@ -48,6 +55,7 @@ Score each from 1 to 10. A 7 means you would show it to a client without apologi
 ```json
 {
   "verdict": "pass or reject",
+  "score": 0.0,
   "scores": {"hook": 0, "pacing": 0, "craft": 0, "originality": 0, "truth": 0},
   "failures": [
     {
@@ -63,4 +71,4 @@ Score each from 1 to 10. A 7 means you would show it to a client without apologi
 }
 ```
 
-Reject if any failure is fatal or major, or if any score is below 7.
+Reject if any failure is fatal or major, if any part is below 7, or if the overall score is below 9.0.

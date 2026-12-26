@@ -22,7 +22,8 @@ Start each line with: ${RUN}
 
 Apps: claude-code, claude-desktop, cursor, windsurf (Devin Desktop), vscode`;
 
-const NAME = "anti-slop-studio";
+const NAME = "anti-slop-studio-os";
+const OLD_NAME = "anti-slop-studio"; // before version 1.2
 const RULE_START = "<!-- anti-slop-studio:start -->";
 const RULE_END = "<!-- anti-slop-studio:end -->";
 const RULE = `# Anti-Slop Studio
@@ -36,7 +37,7 @@ const appData = isWindows ? process.env.APPDATA || home("AppData", "Roaming")
   : process.platform === "darwin" ? home("Library", "Application Support") : process.env.XDG_CONFIG_HOME || home(".config");
 const devinConfig = isWindows ? path.join(appData, "devin") : home(".config", "devin");
 const slash = (p) => (isWindows ? p.replaceAll("\\", "/") : p);
-const script = (name) => slash(path.join(APP, "mcp-server", name));
+const script = (name) => slash(path.join(APP, "mcp_server", name));
 
 let dryRun = false;
 const notes = [];
@@ -75,7 +76,7 @@ function editJson(file, change, snippet) {
     const wanted = {};
     change(wanted);
     notes.push(`${file} has comments or isn't valid JSON, so it was not changed.`
-      + (snippet ? ` Merge this in yourself:\n${JSON.stringify(wanted, null, 2)}` : " Remove the anti-slop-studio entries yourself."));
+      + (snippet ? ` Merge this in yourself:\n${JSON.stringify(wanted, null, 2)}` : " Remove the anti-slop-studio-os entries yourself."));
     return false;
   }
   const before = JSON.stringify(data);
@@ -86,17 +87,22 @@ function editJson(file, change, snippet) {
 
 // ------------------------------------------------------------ MCP entries
 
-const serverEntry = () => ({ command: slash(venvPython), args: [script("interceptor.py")] });
+const serverEntry = () => ({ command: slash(venvPython), args: [script("server.py")] });
 const isWrapped = (entry) => Array.isArray(entry?.args) && entry.args.includes("--wrap") && String(entry.args[0]).includes(".anti-slop-studio");
 
 /** Add our server, and put the lock in front of any Blender server that is already there. */
 function addServers(key, extra = {}) {
   return (data) => {
     const servers = (data[key] ??= {});
+    delete servers[OLD_NAME];
     servers[NAME] = { ...extra, ...serverEntry() };
     for (const [name, entry] of Object.entries(servers)) {
       const isBlender = /blender/i.test(`${name} ${entry?.command ?? ""} ${(entry?.args ?? []).join(" ")}`);
-      if (name === NAME || !isBlender || !entry?.command || isWrapped(entry)) continue;
+      if (name === NAME || !isBlender || !entry?.command) continue;
+      if (isWrapped(entry)) { // from an earlier version, whose files have moved
+        servers[name] = { ...entry, command: slash(venvPython), args: [script("tool_locks.py"), ...entry.args.slice(1)] };
+        continue;
+      }
       servers[name] = { ...entry, command: slash(venvPython), args: [script("tool_locks.py"), "--wrap", "blender_3d", "--", entry.command, ...(entry.args ?? [])] };
     }
   };
@@ -105,7 +111,7 @@ function addServers(key, extra = {}) {
 function removeServers(key) {
   return (data) => {
     for (const [name, entry] of Object.entries(data[key] ?? {})) {
-      if (name === NAME) delete data[key][name];
+      if (name === NAME || name === OLD_NAME) delete data[key][name];
       else if (isWrapped(entry)) {
         const [command, ...args] = entry.args.slice(entry.args.indexOf("--") + 1);
         data[key][name] = { ...entry, command, args };
@@ -125,7 +131,7 @@ function rewrapClaude(change) {
   const after = { mcpServers: structuredClone(before) };
   change(after);
   for (const [name, entry] of Object.entries(after.mcpServers)) {
-    if (name === NAME || !before[name] || JSON.stringify(entry) === JSON.stringify(before[name])) continue;
+    if (name === NAME || name === OLD_NAME || !before[name] || JSON.stringify(entry) === JSON.stringify(before[name])) continue;
     if (dryRun) { console.log(`    would change the lock on the ${name} server`); continue; }
     run("claude", ["mcp", "remove", "--scope", "user", name], { shell: isWindows });
     const json = JSON.stringify(entry);
@@ -201,7 +207,7 @@ const APPS = {
       if (!hasClaude()) throw new Error("The claude command was not found.");
       if (dryRun) console.log("    would run claude mcp add --scope user anti-slop-studio");
       else {
-        run("claude", ["mcp", "remove", "--scope", "user", NAME], { shell: isWindows });
+        for (const name of [NAME, OLD_NAME]) run("claude", ["mcp", "remove", "--scope", "user", name], { shell: isWindows });
         const { command, args } = serverEntry();
         const parts = isWindows ? [quote(command), ...args.map(quote)] : [command, ...args];
         const added = run("claude", ["mcp", "add", "--scope", "user", NAME, "--", ...parts], { shell: isWindows });
@@ -213,7 +219,7 @@ const APPS = {
     },
     uninstall() {
       if (hasClaude()) {
-        if (!dryRun) run("claude", ["mcp", "remove", "--scope", "user", NAME], { shell: isWindows });
+        if (!dryRun) for (const name of [NAME, OLD_NAME]) run("claude", ["mcp", "remove", "--scope", "user", name], { shell: isWindows });
         rewrapClaude(removeServers("mcpServers"));
       }
       editJson(files.claudeSettings, removeHooks);
@@ -314,7 +320,7 @@ function editRules(add) {
 /** Start the server the way an app would and ask it for its tools. */
 function handshake() {
   return new Promise((resolve) => {
-    const child = spawn(venvPython, [path.join(APP, "mcp-server", "interceptor.py")], { stdio: ["pipe", "pipe", "ignore"] });
+    const child = spawn(venvPython, [path.join(APP, "mcp_server", "server.py")], { stdio: ["pipe", "pipe", "ignore"] });
     const done = (value) => { clearTimeout(timer); child.kill(); resolve(value); };
     const timer = setTimeout(() => done(null), 30000);
     child.on("error", () => done(null));

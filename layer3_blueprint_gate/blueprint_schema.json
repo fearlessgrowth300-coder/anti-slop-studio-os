@@ -5,16 +5,20 @@
   "description": "The Freeze Rule. No making until this form passes. Every cut, object and paragraph has a human_reason, stated before how it is done.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["topics", "intent", "viewer", "subtext", "attention", "specs", "moves", "avoiding", "done_when"],
+  "required": ["topics", "emotional_north_star", "three_second_hook", "viewer", "subtext", "attention", "specs", "actions", "avoiding", "done_when"],
   "properties": {
     "topics": {
       "description": "Which rulebooks this job uses. Must include every topic the interceptor found. You may add more.",
       "type": "array", "minItems": 1, "uniqueItems": true,
       "items": {"enum": ["video_editing", "blender_3d", "viral_script"]}
     },
-    "intent": {
-      "description": "One sentence: what this piece does to the person who sees it.",
+    "emotional_north_star": {
+      "description": "One sentence: what this piece does to the person who sees it. Every action has to serve it.",
       "type": "string", "minLength": 25, "maxLength": 300
+    },
+    "three_second_hook": {
+      "description": "Exactly what is seen or heard in the first three seconds that stops a distracted person from leaving.",
+      "type": "string", "minLength": 15
     },
     "viewer": {
       "type": "object", "additionalProperties": false,
@@ -46,9 +50,8 @@
     },
     "attention": {
       "type": "object", "additionalProperties": false,
-      "required": ["hook", "open_question", "payoff", "boredom_risks"],
+      "required": ["open_question", "payoff", "boredom_risks"],
       "properties": {
-        "hook": {"type": "string", "minLength": 12, "description": "Exactly what is seen or heard first."},
         "open_question": {"type": "string", "minLength": 10, "description": "What the viewer needs to find out."},
         "payoff": {"type": "string", "minLength": 10, "description": "How and when it is answered."},
         "boredom_risks": {
@@ -88,21 +91,23 @@
         }
       }
     },
-    "moves": {
-      "description": "Every creative decision, in order. One move for every cut, every 3D object and every script paragraph, plus any camera, light, sound or pose choice that matters. The finished work is compared with this list.",
+    "actions": {
+      "description": "Every creative decision, in order. One action for every cut, every 3D object and every script paragraph, plus any camera, light, sound or pose choice that matters. The finished work is compared with this list.",
       "type": "array", "minItems": 3,
       "items": {
         "type": "object", "additionalProperties": false,
-        "required": ["kind", "at_seconds", "what", "human_reason", "viewer_effect", "rule_refs", "rejected", "how"],
+        "required": ["step_id", "kind", "at_seconds", "action_description", "human_reason", "viewer_effect", "rule_refs", "rejected", "how"],
         "properties": {
+          "step_id": {"type": "integer", "minimum": 1, "description": "1, 2, 3 and so on. No repeats."},
           "kind": {"enum": ["cut", "object", "paragraph", "camera", "light", "sound", "text", "pose", "effect"]},
           "at_seconds": {"type": "number", "minimum": 0, "description": "For a cut, the exact second it happens. Use 0 for things that apply throughout."},
+          "timestamp_or_stage": {"type": "string", "description": "Optional label in words, such as 'impact' or 'blocking stage'."},
           "object_name": {"type": "string", "minLength": 1, "description": "For kind object: its exact name in Blender, or its parent, its collection, or a group such as 'Rock*'."},
           "paragraph": {"type": "integer", "minimum": 1, "description": "For kind paragraph: its number in the script, counting from 1."},
-          "what": {"type": "string", "minLength": 8},
+          "action_description": {"type": "string", "minLength": 8},
           "human_reason": {"type": "string", "minLength": 40, "description": "Why a person needs this. Say what they feel or understand here that they would miss without it. Not how it looks and not how it is done."},
           "viewer_effect": {"type": "string", "minLength": 12, "description": "What the viewer feels or wonders because of it."},
-          "rule_refs": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^(VE|BL|VS)-[A-Z]?\\d{1,2}$"}},
+          "rule_refs": {"description": "Ids from the vault: rules or law_ids. Every cut needs at least one VE-M id, which is the Murch priority it serves.", "type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^(VE|BL|VS)-[A-Z]?\\d{1,2}$"}},
           "rejected": {"type": "string", "minLength": 12, "description": "The obvious choice you turned down, and why."},
           "how": {"type": "string", "minLength": 12, "description": "Written last."}
         },
@@ -149,6 +154,7 @@
     }
   },
   "x-gate": {
+    "psychology_min_solid_words": 4,
     "min_rules_cited_per_topic": 3,
     "reason_how_overlap_max": 0.6,
     "reason_copy_max": 0.85,
@@ -165,6 +171,7 @@
       "video", "scene", "shot", "script", "content", "story", "viewer", "viewers", "audience", "people", "person", "human", "everyone", "important"
     ],
     "empty_reasons": [
+      "makes it better", "adds visual interest", "engages the viewer", "nice transition", "cool effect", "standard practice",
       "looks cool", "look cool", "looks good", "look good", "looks nice", "more engaging", "to engage", "makes it pop",
       "make it pop", "eye-catching", "eye catching", "visually appealing", "visually stunning", "looks professional",
       "more professional", "cinematic feel", "adds interest", "adds energy", "keeps it interesting", "best practice",

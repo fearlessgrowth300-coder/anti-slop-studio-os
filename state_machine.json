@@ -1,6 +1,6 @@
 {
-  "name": "anti-slop-studio",
-  "version": "1.1.0",
+  "name": "anti-slop-studio-os",
+  "version": "1.2.0",
   "purpose": "The order of work for every message. A state may only be left through one of its exits.",
   "laws": {
     "why_gate": "Every cut, object and paragraph has its own specific human_reason. Anything made without one is rejected.",
@@ -9,7 +9,7 @@
   },
   "start": "READ_MESSAGE",
   "max_redos": 5,
-  "pass_score": 7,
+  "pass_score": 9.0,
   "states": {
     "READ_MESSAGE": {
       "do": "Decide whether something is being made or changed.",
@@ -34,11 +34,16 @@
       ]
     },
     "SUBTEXT": {
+      "gate": 1,
+      "gate_name": "Human psychology and subtext engine",
       "read": [
         "layer1_psychology/attention_model.md"
       ],
       "do": "Separate the literal ask from the real ask. Observe tone, body language and audience vibe in any attached media.",
       "must_have": [
+        "emotional_truth",
+        "three_second_hook",
+        "boredom_triggers",
         "literal_ask",
         "real_ask",
         "tone",
@@ -67,12 +72,14 @@
       ]
     },
     "RULEBOOK": {
+      "gate": 2,
+      "gate_name": "Load the veteran vault",
       "read_by_topic": {
-        "video_editing": "layer2_veteran_vaults/video_editing_pro.json",
-        "blender_3d": "layer2_veteran_vaults/blender_3d_game.json",
-        "viral_script": "layer2_veteran_vaults/viral_script_pro.json"
+        "video_editing": "veteran_vaults/video_editing_pro.json",
+        "blender_3d": "veteran_vaults/blender_3d_game.json",
+        "viral_script": "veteran_vaults/viral_script_pro.json"
       },
-      "do": "Load every rulebook that fits. Captions, posts and ads use viral_script.",
+      "do": "Load every vault that fits. Captions, posts and ads use viral_script. Enforce every master law and obey the ban list.",
       "exits": [
         {
           "when": "Rules, limits and ban-list are loaded",
@@ -81,19 +88,21 @@
       ]
     },
     "BLUEPRINT": {
+      "gate": [
+        "At least three moves, and one for every cut, 3D object and script paragraph",
+        "Each has its own human_reason: what a person feels or understands there that they would miss without it",
+        "No reason that would fit any piece, such as 'looks cool' or 'more engaging'",
+        "Every cut names the Murch priority it serves, from VE-M1 (emotion, 51%) to VE-M6 (3D continuity, 4%)",
+        "Each move cites a rule id that exists in the loaded rulebook",
+        "At least three different rules per topic",
+        "Two clichés named, each with a replacement"
+      ],
+      "gate_name": "Master architect blueprint (human_reason lock)",
       "read": [
         "layer3_blueprint_gate/blueprint_schema.json"
       ],
       "do": "Give every cut, object and paragraph a human_reason, written before how.",
       "must_show": "<Blueprint>",
-      "gate": [
-        "At least three moves, and one for every cut, 3D object and script paragraph",
-        "Each has its own human_reason: what a person feels or understands there that they would miss without it",
-        "No reason that would fit any piece, such as 'looks cool' or 'more engaging'",
-        "Each move cites a rule id that exists in the loaded rulebook",
-        "At least three different rules per topic",
-        "Two clichés named, each with a replacement"
-      ],
       "exits": [
         {
           "when": "Every gate line is true",
@@ -116,6 +125,8 @@
       ]
     },
     "SANDBOX": {
+      "gate": 4,
+      "gate_name": "Sensory sandbox",
       "run_if_possible": {
         "viral_script": "python layer4_sandboxes/script_read_aloud.py FILE --target-seconds N",
         "video_editing": "python layer4_sandboxes/video_playback_sim.py FILE --out DIR",
@@ -140,6 +151,8 @@
       "also": "Compare the draft with the blueprint. A cut, object or paragraph without a human_reason is a problem."
     },
     "LOOK": {
+      "gate": 4,
+      "gate_name": "Sensory sandbox",
       "do": "Open every picture and the sound wave. Look at what you just built.",
       "answer_with_evidence": [
         "Is anything clipping through the floor or another object, or floating?",
@@ -160,6 +173,8 @@
       ]
     },
     "CRITIC": {
+      "gate": 5,
+      "gate_name": "The ruthless veteran critic",
       "read": [
         "layer5_ruthless_critic/director_persona.md"
       ],
@@ -174,7 +189,7 @@
       "must_show": "<Critic_Score>",
       "exits": [
         {
-          "when": "All scores are at least pass_score and nothing serious is left",
+          "when": "The overall score is at least pass_score, no part is below lowest_part_score, and nothing serious is left",
           "go": "DELIVER"
         },
         {
@@ -231,5 +246,6 @@
     "END": {
       "exits": []
     }
-  }
+  },
+  "lowest_part_score": 7
 }

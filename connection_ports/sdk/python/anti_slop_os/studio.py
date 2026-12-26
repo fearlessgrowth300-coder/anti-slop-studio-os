@@ -380,7 +380,7 @@ class Studio:
         for _ in range(3):
             answer = self._call(self.eyes, loopback.SYSTEM, prompt + extra, report["images"])
             try:
-                return loopback.failures(answer, report["kind"])
+                return loopback.failures(answer, loopback.kind_of(report))
             except loopback.LoopbackError as err:
                 extra = f"\n\nAnswer all questions. An earlier answer was refused: {err}"
         raise StudioError("The vision model did not answer the questions in 3 tries. Pass eyes= with a model that can see images.")

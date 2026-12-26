@@ -81,6 +81,7 @@ python layer4_sandboxes/copy_read_check.py email.txt
 
 - **Video, Blender and web:** open every picture it makes and look at what you just built. Answer with evidence: Is anything clipping through the floor or floating? Is the screen cluttered? Does any pause feel awkward? Is anything unreadable, lost in the dark or repeated? Fix every yes.
 - **Scripts:** read it aloud for cadence, breath and the seconds where people would leave.
+- **Video ads:** the product is seen working within 2 seconds, no prop that isn't the product holds the screen for more than 2 seconds in total, and it ends on a button with a verb, held for at least 2.5 seconds.
 - **Marketing:** list every claim, quote and deadline, and ask the user about any you can't source. Never invent proof.
 - **All:** remove any cut, object or paragraph that has no `human_reason`.
 

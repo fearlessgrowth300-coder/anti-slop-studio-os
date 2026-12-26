@@ -236,7 +236,7 @@ def look(report: dict) -> tuple[list[dict], dict]:
     for attempt in (1, 2):
         answer, receipt = ask_fresh(loopback.SYSTEM, prompt + extra, report["images"])
         try:
-            return loopback.failures(answer, report["kind"]), receipt
+            return loopback.failures(answer, loopback.kind_of(report)), receipt
         except loopback.LoopbackError as err:
             if attempt == 2:
                 raise CriticError(f"The vision model did not answer properly: {err}") from None

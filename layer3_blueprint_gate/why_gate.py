@@ -82,6 +82,26 @@ def banned_in(text: str, vault: dict) -> list[str]:
     return hits
 
 
+def is_video_ad(topics) -> bool:
+    return "marketing_persuasion" in topics and bool({"video_editing", "motion_graphics"} & set(topics))
+
+
+def ad_problems(blueprint: dict) -> list[str]:
+    """A paid video has to show the product at once and end on something to press."""
+    specs, limits = blueprint["specs"], load_vault("marketing_persuasion")["limits"]
+    seen, button, total = specs.get("product_seen_at"), specs.get("cta_from"), specs.get("total_seconds")
+    problems = []
+    if seen is None:
+        problems.append("specs.product_seen_at is missing. Say at which second the product is first seen working.")
+    elif seen > limits["ad_product_seen_max_s"]:
+        problems.append(f"The product is first seen working at {seen:g}s. In an ad that has to happen by {limits['ad_product_seen_max_s']:g}s (MKT-07). Open with the result.")
+    if button is None:
+        problems.append("specs.cta_from is missing. Say at which second the final button appears.")
+    elif total and total - button < limits["ad_cta_hold_min_s"]:
+        problems.append(f"The button is only on screen for {max(0, total - button):g}s. Hold it for at least {limits['ad_cta_hold_min_s']:g}s (MKT-09).")
+    return problems
+
+
 def vague(reason: str, gate: dict) -> str | None:
     """Say why a human_reason is too vague, or return None."""
     low = reason.lower()
@@ -125,6 +145,9 @@ def review(blueprint: dict, job: dict) -> list[str]:
             problems.append(f"This blueprint needs an action with kind '{kind}' for each {what}.")
     if re.search(r"\blinear\b", blueprint["specs"].get("easing", ""), re.I):
         problems.append("specs.easing is linear. Law MG-01 forbids it. Use a curve that arrives fast and settles.")
+
+    if is_video_ad(topics):
+        problems += ad_problems(blueprint)
 
     if len({m["step_id"] for m in moves}) < len(moves):
         problems.append("Every action needs its own step_id.")

@@ -68,6 +68,7 @@ These are enforced by code in Port 1 and Port 2, not by asking the AI nicely.
 **2. Eyes and ears** ([`loopback.py`](layer4_sandboxes/loopback.py))
 
 - **Video:** one frame for every second, the first frame after each cut, and a drawing of the sound wave. Videos over two minutes use wider steps, and the report says so.
+- **Video ads:** three extra questions. Is the product seen working within 2 seconds? Does a prop steal the screen? Is there a real button at the end? The plan is refused too if it shows the product late or drops the button early.
 - **Blender file:** the shot, a turnaround with a ground-level view, and silhouettes. Objects that sink through the floor are measured and rejected.
 - **Web page:** a real browser opens it at phone and desktop size, measures contrast, type, layout and errors, then cuts the data requests to see whether the page survives.
 - **Live Blender:** after every change, the lock takes a viewport picture and sends it back to the AI with the questions.

@@ -44,6 +44,7 @@ Guesses:
 Never deliver blind output. Write the draft without showing it, then experience it as a real person.
 - Video and 3D: look at what you just built. Is anything clipping through the floor or floating? Is the screen cluttered? Does any pause feel awkward? Answer with evidence and fix every yes.
 - Scripts: read it aloud for cadence, breath and the seconds where people would leave.
+- Video ads: show the product working within 2 seconds, let no prop take over the screen, and end on a button with a verb, held for at least 2.5 seconds.
 - Marketing: list every claim, quote and deadline you can't source, and ask the user. Never invent proof.
 - Remove anything that has no human_reason, and anything on the ban list.
 If you can run code and the test scripts are available, run them. Never claim a test you didn't run.

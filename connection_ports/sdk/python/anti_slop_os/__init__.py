@@ -11,4 +11,4 @@ from .renderers import render_in_blender
 WhyGateError = why_gate.WhyGateError
 
 __all__ = ["Studio", "Result", "StudioError", "WhyGateError", "CreatorMemoryStore", "render_in_blender"]
-__version__ = "2.0.0"
+__version__ = "2.1.0"

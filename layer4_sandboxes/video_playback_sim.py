@@ -78,10 +78,14 @@ def every_second(path: Path, info: dict, out: Path) -> tuple[list[Path], float]:
     return sorted(out.glob(f"{path.stem}_seconds_*.jpg")), step
 
 
-def cut_frames(path: Path, info: dict, cuts: list[float], out: Path) -> tuple[Path | None, list[float]]:
+def cut_frames(path: Path, info: dict, cuts: list[float], out: Path, ad: bool = False) -> tuple[Path | None, list[float]]:
     """The first moments, and the first frame after each cut. These are the frames that one-second steps can miss."""
     last = max(0.0, info["seconds"] - 0.1)
-    times = sorted({round(min(t, last), 2) for t in [0.0, 0.25, 0.5, *(c + 0.04 for c in cuts)]})[:MAX_CUT_FRAMES]
+    # An ad is won or lost in its first two seconds and its last three, so those are always shown.
+    fixed = [0.0, 0.5, 1.0, 1.5, 2.0, last - 2.5, last - 1.2, last] if ad else [0.0, 0.25, 0.5]
+    fixed = {round(min(max(t, 0.0), last), 2) for t in fixed}
+    after_cuts = [round(min(c + 0.04, last), 2) for c in cuts]
+    times = sorted(fixed | set(after_cuts[:MAX_CUT_FRAMES - len(fixed)]))
     with tempfile.TemporaryDirectory() as tmp:
         kept = []
         for t in times:
@@ -112,7 +116,7 @@ def waveform(path: Path, info: dict, out: Path) -> tuple[Path | None, int]:
 
 def analyse(path: str | Path, target_seconds: float | None = None, holds: list | None = None,
             silent_ok: bool = False, aspect: str | None = None, out_dir: str | Path | None = None,
-            loudness_target: float | None = None) -> dict:
+            loudness_target: float | None = None, ad: bool = False) -> dict:
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
         raise SandboxUnavailable("ffmpeg and ffprobe are not installed. Install ffmpeg, then submit again.")
     path = Path(path)
@@ -189,19 +193,19 @@ def analyse(path: str | Path, target_seconds: float | None = None, holds: list |
             hard.append(f"Frame is {info['width']}x{info['height']}. The blueprint says {aspect}.")
 
     seconds, step = every_second(path, info, out)
-    cut_sheet, cut_times = cut_frames(path, info, cuts, out)
+    cut_sheet, cut_times = cut_frames(path, info, cuts, out, ad)
     images = [str(p) for p in seconds]
     guide = [f"{len(seconds)} sheet(s) with one frame every {step:g}s from 0s, 6 per row, 30 per sheet"]
     if cut_sheet:
         images.append(str(cut_sheet))
-        guide.append(f"one sheet with the opening and the first frame after each cut, 4 per row, at seconds {cut_times}")
+        guide.append(f"one sheet with the opening, {"the ending " if ad else ""}and the first frame after each cut, 4 per row, at seconds {cut_times}")
     if info["has_audio"]:
         wave, grid = waveform(path, info, out)
         if wave:
             images.append(str(wave))
             guide.append(f"the sound wave from 0s to {total:.1f}s, left to right, with a grey line every {grid}s")
     return {"kind": "video", **info, "cuts": [round(c, 2) for c in cuts], "shot_lengths": shots,
-            "freezes": [(round(a, 2), round(b, 2)) for a, b in freezes], "audio": audio, "frame_every_s": step,
+            "freezes": [(round(a, 2), round(b, 2)) for a, b in freezes], "audio": audio, "frame_every_s": step, "ad": ad,
             "hard_fails": hard, "warnings": warn, "images": images, "image_guide": "; ".join(guide)}
 
 

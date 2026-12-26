@@ -51,14 +51,14 @@ CODE_SCRIPT = re.compile(r"\b(?:python|bash|shell|node|javascript|typescript|sql
                          r"|\.(?:py|sh|js|ts|sql)\b", re.I)
 TOPICS = {
     "blender_3d": re.compile(r"\b(?:3-?d|blender|bpy|low-?poly|retopo\w*|rigging|hit-?stop|game[- ](?:asset|animation|character|prop|environment|cinematic)s?)\b", re.I),
-    "video_editing": re.compile(r"\b(?:videos?|reels?|tik ?toks?|youtube shorts?|montage|b-?roll|footage|trailers?|vlogs?|capcut|premiere pro|davinci|jump ?cuts?)\b", re.I),
+    "video_editing": re.compile(r"\b(?:videos?|reels?|tik ?toks?|youtube shorts?|montage|b-?roll|footage|trailers?|vlogs?|capcut|premiere pro|davinci|jump ?cuts?|commercials?|promos?)\b", re.I),
     "viral_script": re.compile(r"\b(?:voice-?overs?|ugc|talking[- ]head|screenplay|monologue|storytime|teleprompter|vsl|(?:viral|video|opening|scroll[- ]stopping) hooks?)\b", re.I),
 }
 REVISION = re.compile(r"\b(?:it|this|that|the (?:hook|opening|ending|intro|scene|shot|music|sound|camera|light\w*|pacing|cuts?|script|video|pose|hit))\b", re.I)
 TOPICS.update({
     "motion_graphics": re.compile(r"\b(?:motion[- ]graphics?|kinetic (?:typography|text)|lower[- ]thirds?|title (?:sequence|card)s?|logo animations?|text animations?|lottie|after effects|"
                                   r"remotion|animated (?:logo|title|text|infographic|chart|intro)s?)\b", re.I),
-    "marketing_persuasion": re.compile(r"\b(?:ads?|adverts?|advertisements?|ad copy|newsletters?|(?:cold|sales|marketing|welcome|launch|promo\w*) emails?|e-?mail (?:campaign|sequence|blast|series)s?|"
+    "marketing_persuasion": re.compile(r"\b(?:ads?|adverts?|advertisements?|commercials?|(?:promo(?:tional)?|product|launch|brand) (?:videos?|films?|reels?)|ad copy|newsletters?|(?:cold|sales|marketing|welcome|launch|promo\w*) emails?|e-?mail (?:campaign|sequence|blast|series)s?|"
                                        r"sales (?:page|letter|copy)s?|subject lines?|taglines?|slogans?|product descriptions?|copywriting|brand stor(?:y|ies)|marketing (?:copy|campaign)s?)\b", re.I),
     "full_stack_product": re.compile(r"\b(?:landing ?pages?|web ?sites?|web ?pages?|home ?pages?|web ?apps?|dashboards?|portfolio (?:site|page)s?|sales pages?|checkout pages?|sign-?up pages?|"
                                      r"app screens?)\b", re.I),
@@ -435,7 +435,7 @@ class AntiSlopInterceptor:
                 ask += "Also add an \"answers\" object to that JSON. " + loopback.build_prompt(report) + "\n\n"
             return ask + loop.persona() + "\n\n" + packet, report["images"]
         try:
-            seen = loopback.failures(verdict, kind) if kind in loopback.QUESTIONS else []
+            seen = loopback.failures(verdict, loopback.kind_of(report)) if kind in loopback.QUESTIONS else []
             judged = loop.rejection(seen) if seen else loop.parse_verdict(verdict)
         except (loop.CriticError, loopback.LoopbackError) as err:
             raise GateError(f"VERDICT NOT ACCEPTED: {err}") from None
@@ -585,7 +585,7 @@ def run_sandbox(job: dict, path: Path | str | None, text: str | None, subject: s
     elif path.suffix.lower() in VIDEO_EXT:
         from layer4_sandboxes import video_playback_sim
         report = video_playback_sim.analyse(path, seconds, holds, bool(specs.get("silent")), specs.get("aspect_ratio"),
-                                             loudness_target=loudness)
+                                             loudness_target=loudness, ad=why_gate.is_video_ad(blueprint["topics"]))
     elif path.suffix.lower() == ".blend":
         from layer4_sandboxes import blender_render_check
         report = blender_render_check.analyse(path, frames, subject)

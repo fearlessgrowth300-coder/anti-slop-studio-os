@@ -1,0 +1,340 @@
+#!/usr/bin/env python3
+"""Layer 4: give the AI eyes inside Blender.
+
+Opens a .blend file in background mode and renders small views: the shot camera
+at several frames, a turnaround, and a solid black silhouette. It also measures
+topology, scale, lights, exposure and movement. The original file is never saved.
+
+    python layer4_sandboxes/blender_render_check.py scene.blend --out /tmp/check
+    python layer4_sandboxes/blender_render_check.py scene.blend --subject Knight --frames 1,14,16,24
+
+Finds Blender through STUDIO_BLENDER, PATH, the usual install folders, or the
+`bpy` Python package. Written for Blender 4.2 and later.
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import importlib.util
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+VAULT = Path(__file__).resolve().parent.parent / "layer2_veteran_vaults" / "blender_3d_game.json"
+SIZE = 400
+
+
+class SandboxUnavailable(RuntimeError):
+    """The tool this check depends on is missing, so nothing was verified."""
+
+
+# ---------------------------------------------------------------- outside Blender
+
+def find_blender() -> list[str] | None:
+    """Return the command that runs this file with bpy available."""
+    me = str(Path(__file__).resolve())
+    candidates = [os.environ.get("STUDIO_BLENDER"), shutil.which("blender"),
+                  "/Applications/Blender.app/Contents/MacOS/Blender",
+                  *sorted(glob.glob(r"C:\Program Files\Blender Foundation\Blender *\blender.exe"), reverse=True)]
+    for exe in candidates:
+        if exe and Path(exe).exists():
+            return [exe, "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python", me, "--"]
+    if importlib.util.find_spec("bpy"):
+        return [sys.executable, me]
+    return None
+
+
+def analyse(path: str | Path, frames: list[int] | None = None, subject: str | None = None,
+            engine: str = "auto", out_dir: str | Path | None = None, timeout: int = 900) -> dict:
+    cmd = find_blender()
+    if not cmd:
+        raise SandboxUnavailable("Blender was not found. Install it or set STUDIO_BLENDER to its full path. "
+                                 "You can also submit a rendered video of the shot instead.")
+    out = Path(out_dir or tempfile.mkdtemp(prefix="studio_blender_")).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    result = out / "report.json"
+    result.unlink(missing_ok=True)
+    cmd += ["--inside", str(Path(path).resolve()), "--out", str(out), "--engine", engine]
+    if frames:
+        cmd += ["--frames", ",".join(map(str, frames))]
+    if subject:
+        cmd += ["--subject", subject]
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        raise ValueError(f"The Blender check took longer than {timeout}s. Simplify the scene or pass fewer frames.") from None
+    if not result.exists():
+        tail = "\n".join((done.stderr or done.stdout).strip().splitlines()[-6:])
+        raise ValueError(f"Blender could not check this file.\n{tail}")
+    return json.loads(result.read_text(encoding="utf-8"))
+
+
+# ----------------------------------------------------------------- inside Blender
+
+def inside(args) -> None:
+    import bpy  # first: with the bpy package, bmesh only exists after this
+    import bmesh
+    import numpy as np
+    from mathutils import Vector
+
+    lim = json.loads(VAULT.read_text(encoding="utf-8"))["limits"]
+    out = Path(args.out)
+    bpy.ops.wm.open_mainfile(filepath=args.blend, use_scripts=False)
+    scene = bpy.context.scene
+    hard: list[str] = []
+    warn: list[str] = []
+
+    def finish(**extra):
+        report = {"kind": "blender", "hard_fails": hard, "warnings": warn, "images": [], **extra}
+        (out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    meshes = [o for o in scene.objects if o.type == "MESH" and not o.hide_render and len(o.data.polygons)]
+    if not meshes:
+        hard.append("There is no visible mesh in the scene.")
+        return finish()
+
+    # The subject is what we frame and check. Flat ground planes and backdrops are left out.
+    def is_backdrop(o):
+        dims = sorted(o.dimensions)
+        return dims[0] < 0.02 * max(dims[1], 1e-6)
+
+    if args.subject:
+        root = scene.objects.get(args.subject)
+        if root is None:
+            hard.append(f"No object is named '{args.subject}'.")
+            return finish()
+        subject = [o for o in meshes if o == root or o in root.children_recursive]
+    else:
+        subject = [o for o in meshes if not is_backdrop(o)]
+    subject = subject or meshes
+
+    # ---- mesh health
+    mesh_report = []
+    for o in subject:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        faces = len(bm.faces)
+        ngons = sum(len(f.verts) > 4 for f in bm.faces)
+        tris = sum(len(f.verts) == 3 for f in bm.faces)
+        loose = sum(not e.is_manifold for e in bm.edges)
+        bm.free()
+        deforms = any(m.type == "ARMATURE" for m in o.modifiers)
+        mesh_report.append({"name": o.name, "faces": faces, "tris": tris, "ngons": ngons, "non_manifold_edges": loose,
+                            "scale": [round(s, 3) for s in o.scale], "deforms": deforms, "materials": len(o.data.materials)})
+        if ngons and deforms:
+            hard.append(f"{o.name} bends with a rig but has {ngons} n-gons. They will pinch.")
+        elif faces and ngons / faces > lim["ngon_share_max"]:
+            warn.append(f"{o.name}: {ngons} of {faces} faces are n-gons.")
+        if loose:
+            warn.append(f"{o.name}: {loose} non-manifold edges. Fine for open surfaces, a problem for solid ones.")
+        if any(abs(s - 1) > 0.001 for s in o.scale):
+            warn.append(f"{o.name}: scale is not applied {[round(s, 2) for s in o.scale]}.")
+        if not any(o.data.materials):
+            warn.append(f"{o.name} has no material.")
+
+    # ---- movement, sampled frame by frame so it works with every action type
+    fps = scene.render.fps / scene.render.fps_base
+    first, last = scene.frame_start, scene.frame_end
+    sample = range(first, min(last, first + 600) + 1)
+    movers = [o for o in scene.objects if o.animation_data or o.parent or o.constraints or o.type == "ARMATURE"]
+    tracks: dict[str, list] = {}
+    for f in sample:
+        scene.frame_set(f)
+        for o in movers:
+            tracks.setdefault(o.name, []).append(o.matrix_world.translation.copy())
+            if o.type == "ARMATURE" and o.pose:
+                for b in o.pose.bones:
+                    tracks.setdefault(f"{o.name}/{b.name}", []).append(o.matrix_world @ b.tail)
+    motion = []
+    for name, points in tracks.items():
+        speed = np.array([(b - a).length for a, b in zip(points, points[1:])])
+        if speed.size < 3 or speed.max() < 1e-4:
+            continue
+        moving = speed > speed.max() * 0.02
+        inner = speed[moving]
+        variation = float(inner.std() / inner.mean())
+        # A hold is a still stretch with movement on both sides. That is what a hit-stop looks like.
+        holds, start = [], None
+        for i, m in enumerate(moving):
+            if not m and start is None:
+                start = i
+            if m and start is not None:
+                if start > 0:
+                    holds.append({"frame": first + start, "frames": i - start})
+                start = None
+        motion.append({"name": name, "peak_speed_m_per_s": round(float(speed.max() * fps), 2),
+                       "speed_variation": round(variation, 3), "holds": holds})
+        if inner.size >= 6 and variation < lim["constant_speed_variation_min"]:
+            warn.append(f"{name} moves at a constant speed, which looks weightless. Shape the curve.")
+    motion.sort(key=lambda m: -m["peak_speed_m_per_s"])
+
+    # ---- lights and camera
+    lights = [{"name": o.name, "type": o.data.type, "energy": round(o.data.energy, 1)}
+              for o in scene.objects if o.type == "LIGHT" and not o.hide_render]
+    if len(lights) == 1:
+        warn.append("There is only one light. Check that the subject separates from the background.")
+    camera = scene.camera
+    cam_report = None
+    if camera is None:
+        hard.append("The scene has no active camera, so there is no shot.")
+    else:
+        cam_report = {"name": camera.name, "lens_mm": round(camera.data.lens, 1), "animated": camera.name in {m["name"] for m in motion}}
+        if camera.data.type == "PERSP" and not lim["camera_lens_min_mm"] <= camera.data.lens <= lim["camera_lens_max_mm"]:
+            warn.append(f"Camera lens is {camera.data.lens:.0f} mm, outside the usual range. Make sure that's deliberate.")
+
+    # ---- render settings, changed in memory only
+    r = scene.render
+    ratio = r.resolution_y / r.resolution_x
+    width, height = (SIZE, round(SIZE * ratio)) if ratio <= 1 else (round(SIZE / ratio), SIZE)
+    r.resolution_percentage = 100
+    r.use_border = False
+    r.use_compositing = r.use_sequencer = False
+    r.image_settings.file_format = "PNG"
+    r.image_settings.color_mode = "RGBA"
+    no_display = sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    engine = args.engine
+    if engine == "auto":
+        engine = "CYCLES" if no_display else r.engine
+    r.engine = engine
+    if engine == "CYCLES":
+        scene.cycles.samples = 24
+        scene.cycles.use_denoising = False
+        scene.cycles.use_adaptive_sampling = True
+        if no_display:
+            scene.cycles.device = "CPU"
+    elif hasattr(scene, "eevee"):
+        scene.eevee.taa_render_samples = 16
+
+    def shoot(name, cam, w, h):
+        scene.camera = cam
+        r.resolution_x, r.resolution_y = w, h
+        r.filepath = str(out / f"{name}.png")
+        bpy.ops.render.render(write_still=True)
+        img = bpy.data.images.load(r.filepath, check_existing=False)
+        px = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+        bpy.data.images.remove(img)
+        return px.reshape(h, w, 4)
+
+    def save_sheet(name, tiles, columns):
+        h = max(t.shape[0] for t in tiles)
+        w = max(t.shape[1] for t in tiles)
+        rows = -(-len(tiles) // columns)
+        sheet = np.ones((rows * (h + 6), columns * (w + 6), 4), dtype=np.float32)
+        for i, t in enumerate(tiles):
+            row, col = rows - 1 - i // columns, i % columns  # Blender stores pixels from the bottom up
+            sheet[row * (h + 6):row * (h + 6) + t.shape[0], col * (w + 6):col * (w + 6) + t.shape[1]] = t
+        sheet[..., 3] = 1
+        img = bpy.data.images.new(name, sheet.shape[1], sheet.shape[0])
+        img.pixels.foreach_set(sheet.ravel())
+        img.filepath_raw = str(out / f"{name}.png")
+        img.file_format = "PNG"
+        img.save()
+        return img.filepath_raw
+
+    images, guide = [], []
+    frames = args.frames or sorted({first, first + (last - first) // 3, first + 2 * (last - first) // 3, last})
+    # Without a request for certain frames, add the first hold: that's where an impact would be.
+    if not args.frames:
+        hold = next((h for m in motion for h in m["holds"]), None)
+        if hold:
+            frames = sorted({*frames, hold["frame"]})
+    if not motion:
+        frames = frames[:1]
+    frames = [f for f in frames if first <= f <= last][:8] or [first]
+
+    # ---- the shot itself
+    coverage = None
+    if camera:
+        shots = []
+        for f in frames:
+            scene.frame_set(f)
+            shot = shoot(f"shot_{f:04d}", camera, width, height)
+            shots.append(shot)
+            brightness = float(shot[..., :3].mean())
+            if brightness < lim["camera_mean_brightness_min"]:
+                hard.append(f"Frame {f} is almost black in the camera (brightness {brightness:.2f}).")
+            elif brightness > lim["camera_mean_brightness_max"]:
+                hard.append(f"Frame {f} is blown out in the camera (brightness {brightness:.2f}).")
+        images.append(save_sheet("sheet_shot", shots, min(4, len(shots))))
+        guide.append(f"sheet_shot: the shot camera at frames {frames}")
+
+    # ---- turnaround of the subject
+    key = frames[len(frames) // 2]
+    scene.frame_set(key)
+    dg = bpy.context.evaluated_depsgraph_get()
+    corners = [o.evaluated_get(dg).matrix_world @ Vector(c) for o in subject for c in o.evaluated_get(dg).bound_box]
+    low = Vector([min(c[i] for c in corners) for i in range(3)])
+    high = Vector([max(c[i] for c in corners) for i in range(3)])
+    centre, radius = (low + high) / 2, max((high - low).length / 2, 0.01)
+    data = bpy.data.cameras.new("studio_check")
+    data.lens = 50
+    data.clip_start, data.clip_end = radius / 100, radius * 100
+    helper = bpy.data.objects.new("studio_check", data)
+    scene.collection.objects.link(helper)
+    distance = radius / math.sin(data.angle / 2) * 1.05
+    turns = []
+    for name, direction in (("front", (0, -1, 0.1)), ("side", (1, 0, 0.1)), ("three_quarter", (0.8, -1, 0.5)), ("top", (0, -0.01, 1))):
+        way = Vector(direction).normalized()
+        helper.location = centre + way * distance
+        helper.rotation_euler = (-way).to_track_quat("-Z", "Y").to_euler()
+        turns.append(shoot(f"turn_{name}", helper, SIZE // 2, SIZE // 2))
+    images.append(save_sheet("sheet_turnaround", turns, 4))
+    guide.append(f"sheet_turnaround: front, side, three-quarter and top at frame {key}")
+
+    # ---- silhouettes: subject only, solid black on white
+    r.film_transparent = True
+    for o in scene.objects:
+        if o not in subject and o.type not in {"CAMERA", "LIGHT", "ARMATURE", "EMPTY"}:
+            o.hide_render = True
+    outlines = []
+    for f in (frames if camera else [key]):
+        scene.frame_set(f)
+        alpha = shoot(f"silhouette_{f:04d}", camera or helper, width, height)[..., 3]
+        flat = np.ones((*alpha.shape, 4), dtype=np.float32)
+        flat[..., :3] = (1 - alpha)[..., None]
+        outlines.append(flat)
+        if camera:
+            coverage = float((alpha > 0.5).mean())
+            if coverage < 0.0005:
+                warn.append(f"Frame {f}: the subject is not in the camera's view.")
+            elif coverage < lim["subject_coverage_min"]:
+                warn.append(f"Frame {f}: the subject fills only {coverage:.1%} of the frame.")
+            elif coverage > lim["subject_coverage_max"]:
+                warn.append(f"Frame {f}: the subject fills {coverage:.0%} of the frame, so there is no readable outline.")
+    images.append(save_sheet("sheet_silhouette", outlines, min(4, len(outlines))))
+    guide.append(f"sheet_silhouette: subject outline at frames {frames if camera else [key]}")
+
+    finish(blender=bpy.app.version_string, engine=engine, fps=round(fps, 2), frame_range=[first, last], subject=[o.name for o in subject],
+           meshes=mesh_report, lights=lights, camera=cam_report, motion=motion[:12], images=images, image_guide="; ".join(guide))
+
+
+def main() -> int:
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("blend")
+    ap.add_argument("--out", help="folder for the renders")
+    ap.add_argument("--frames", type=lambda s: [int(x) for x in s.split(",")], help="for example 1,14,16")
+    ap.add_argument("--subject", help="object to frame and check, including its children")
+    ap.add_argument("--engine", default="auto", help="auto, CYCLES, BLENDER_EEVEE or BLENDER_WORKBENCH")
+    ap.add_argument("--inside", action="store_true", help=argparse.SUPPRESS)
+    args = ap.parse_args(argv)
+    if args.inside:
+        inside(args)
+        return 0
+    try:
+        report = analyse(args.blend, args.frames, args.subject, args.engine, args.out)
+    except (SandboxUnavailable, ValueError) as err:
+        print(f"NOT CHECKED: {err}", file=sys.stderr)
+        return 2
+    print(json.dumps(report, indent=2))
+    return 1 if report["hard_fails"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,51 @@
+{
+  "vault": "video_editing",
+  "title": "Video editing rulebook",
+  "note": "Numbers are studio defaults for short-form video, not universal laws. Break one on purpose and explain it in the blueprint.",
+  "limits": {
+    "first_visual_change_max_s": 3.0,
+    "longest_shot_max_s_short_form": 6.0,
+    "longest_shot_max_s_long_form": 20.0,
+    "short_form_under_s": 90,
+    "freeze_max_s": 2.0,
+    "dead_air_max_s": 1.5,
+    "black_open_max_s": 0.3,
+    "loudness_target_lufs": -14,
+    "loudness_tolerance_lu": 3,
+    "true_peak_max_db": -1.0,
+    "even_rhythm_variation_min": 0.25
+  },
+  "rules": [
+    {"id": "VE-01", "area": "pacing", "rule": "Cut when the viewer has understood the shot, not when the action ends.", "why": "Once a shot is understood, the remaining frames are waiting time.", "apply": "Watch each shot and mark the instant you get it. Cut within a few frames of that mark, unless you are holding for feeling."},
+    {"id": "VE-02", "area": "pacing", "rule": "Vary shot length on purpose. Follow a run of short shots with one that holds.", "why": "Even rhythm becomes predictable, and predictable gets swiped.", "apply": "Write the shot lengths as a list. If neighbours are nearly equal for four shots in a row, change one by at least half."},
+    {"id": "VE-03", "area": "pacing", "rule": "Start inside the action. Remove everything before the first interesting frame.", "why": "Setup only matters to people who already care.", "apply": "Find the best moment in the first ten seconds and test opening on it."},
+    {"id": "VE-04", "area": "pacing", "rule": "Hold the reaction longer than feels comfortable.", "why": "The event gives information. The reaction gives feeling.", "apply": "Leave the face on screen until the expression changes a second time."},
+    {"id": "VE-05", "area": "focal_point", "rule": "One focal point per shot. Rank everything else below it.", "why": "The eye lands on one thing at a time, and a split focus reads as clutter.", "apply": "Check in this order: a face, movement, brightness contrast, sharpness, text. The subject should win at least two."},
+    {"id": "VE-06", "area": "focal_point", "rule": "Match the eye position across a cut.", "why": "If the viewer has to search for the subject, the first frames of the new shot are lost.", "apply": "Put the next subject near where the last one left the frame, or jump far on purpose to jolt."},
+    {"id": "VE-07", "area": "focal_point", "rule": "Text never competes with a face or an action.", "why": "People read or watch. They do not do both.", "apply": "Bring text in after the action settles, keep it to one idea, and leave it long enough to read twice."},
+    {"id": "VE-08", "area": "sound", "rule": "Cut the sound first, then the picture.", "why": "Bad sound feels broken sooner than an imperfect image does.", "apply": "Play the edit with your eyes closed. If the story is lost, fix the sound before anything else."},
+    {"id": "VE-09", "area": "sound", "rule": "Let the next shot's sound arrive before its picture, or let the last sound linger.", "why": "Overlapping sound hides the cut and pulls the viewer forward.", "apply": "Use J-cuts for anticipation and L-cuts for aftermath. Offset by 4 to 12 frames as a starting point."},
+    {"id": "VE-10", "area": "sound", "rule": "Use silence as a hit.", "why": "Loudness is only felt next to quiet.", "apply": "Drop music for a short beat before the most important moment. Keep room tone so it doesn't feel like an error."},
+    {"id": "VE-11", "area": "sound", "rule": "Every sound effect needs a visible cause or a story reason.", "why": "Unmotivated whooshes tell people they are watching a template.", "apply": "For each effect, name the thing that made the sound. If nothing did, delete it."},
+    {"id": "VE-12", "area": "movement", "rule": "Move the camera or scale only when attention needs to move.", "why": "A zoom says 'this matters now'. Said constantly, it means nothing.", "apply": "Tie each push-in to a specific word or look, and ease it. No repeating zoom pattern."},
+    {"id": "VE-13", "area": "structure", "rule": "Give a new reason to stay before the last one runs out.", "why": "Attention drops right after a payoff.", "apply": "Mark each payoff on the timeline and place the next open question just before it."},
+    {"id": "VE-14", "area": "structure", "rule": "End on the strongest frame and stop.", "why": "Every second after the payoff weakens it.", "apply": "Delete the outro. If a call to action is needed, put it inside the final beat."},
+    {"id": "VE-15", "area": "colour", "rule": "Grade to separate the subject and hold one mood.", "why": "A preset look flattens skin and makes unrelated shots feel fake.", "apply": "Match exposure and white balance first. Then protect skin, then set the mood."}
+  ],
+  "ban_list": [
+    {"id": "VE-B1", "ban": "Logo or greeting intro", "instead": "Open on the action. Brand it through what is in the frame."},
+    {"id": "VE-B2", "ban": "Whoosh or riser on every cut", "instead": "Use real location sound, and save one effect for the main hit."},
+    {"id": "VE-B3", "ban": "Spin, glitch or zoom-blur transitions with no story reason", "instead": "A straight cut on movement."},
+    {"id": "VE-B4", "ban": "Automatic zoom in and out on every sentence", "instead": "One push-in, on the line that matters."},
+    {"id": "VE-B5", "ban": "Word-by-word captions with emoji and random highlight colours", "instead": "Phrase captions in one style. Emphasise only the turning word."},
+    {"id": "VE-B6", "ban": "Stock footage that illustrates the words literally", "instead": "Show the real thing, or a detail that adds something the voice didn't say."},
+    {"id": "VE-B7", "ban": "Epic or sad piano music carrying a scene with no moment in it", "instead": "Find the human moment, then decide whether it needs music."},
+    {"id": "VE-B8", "ban": "Slow motion on ordinary actions", "instead": "Keep it for the one instant people would want to see again."}
+  ],
+  "final_checks": [
+    "Muted: is the story still clear?",
+    "Eyes closed: is the story still clear?",
+    "At the 3-second mark: what question is the viewer holding?",
+    "Which shot would you cut if you had to lose one? Cut it."
+  ]
+}

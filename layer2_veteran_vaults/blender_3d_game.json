@@ -1,0 +1,50 @@
+{
+  "vault": "blender_3d",
+  "title": "Blender and 3D game rulebook",
+  "note": "Frame counts assume 24 fps unless stated. Convert them when the project runs at another rate. Numbers are studio defaults.",
+  "limits": {
+    "hit_stop_frames_min": 2,
+    "hit_stop_frames_max": 6,
+    "constant_speed_variation_min": 0.08,
+    "camera_mean_brightness_min": 0.03,
+    "camera_mean_brightness_max": 0.92,
+    "subject_coverage_min": 0.04,
+    "subject_coverage_max": 0.85,
+    "ngon_share_max": 0.05,
+    "camera_lens_min_mm": 18,
+    "camera_lens_max_mm": 135
+  },
+  "rules": [
+    {"id": "BL-01", "area": "impact", "rule": "Freeze the attacker and the target for 2 to 6 frames on contact.", "why": "The pause is what tells the eye that something heavy was hit.", "apply": "Hold both poses on the contact frame. Light hit 2 frames, heavy hit 4 to 6. Let sparks, dust or camera shake keep moving."},
+    {"id": "BL-02", "area": "impact", "rule": "Push past the contact pose, then settle.", "why": "A weapon that stops exactly on the target looks weightless.", "apply": "Overshoot for 1 to 3 frames, then ease into the rest pose over 6 to 12."},
+    {"id": "BL-03", "area": "impact", "rule": "Shake the camera once, sharply, then let it decay.", "why": "Constant shake reads as noise. One decaying kick reads as force.", "apply": "Largest offset on the first frame after contact, roughly halved every 2 frames, along the direction of the hit."},
+    {"id": "BL-04", "area": "weight", "rule": "Heavy things start slowly and stop slowly.", "why": "Mass is seen in how long it takes to change speed.", "apply": "Use more anticipation frames for heavier objects, and never leave linear keyframes on a body with weight."},
+    {"id": "BL-05", "area": "weight", "rule": "Move the hips first. Arms, head and props follow late.", "why": "Real movement travels outward from the centre of mass.", "apply": "Offset each link in the chain by 1 to 3 frames."},
+    {"id": "BL-06", "area": "weight", "rule": "Keep the centre of mass over the supporting foot unless the character is falling.", "why": "Viewers feel a balance error before they can name it.", "apply": "Check from the front and the side on every key pose."},
+    {"id": "BL-07", "area": "camera", "rule": "Give the camera a body.", "why": "A perfectly smooth floating camera feels like a screensaver.", "apply": "Decide who or what is holding it. Ease in and out, arrive slightly late to fast action, and settle after stopping."},
+    {"id": "BL-08", "area": "camera", "rule": "Choose the lens for feeling, then place the camera.", "why": "Focal length changes how close and how powerful the subject feels.", "apply": "Wide and near for power or unease. 35 to 50 mm for natural. 85 mm and up for intimacy or isolation."},
+    {"id": "BL-09", "area": "silhouette", "rule": "Every key pose must read as a solid black shape.", "why": "If the outline is unclear, detail and lighting can't rescue it.", "apply": "Check the silhouette render. Open gaps between arms, torso, legs and weapon."},
+    {"id": "BL-10", "area": "lighting", "rule": "Light the edge first. Separate the subject from the background.", "why": "Readability in motion depends on contrast at the outline.", "apply": "Rim light, then key, then the least fill you can get away with. Turn each light off in turn to check that it does a job."},
+    {"id": "BL-11", "area": "lighting", "rule": "Motivate every light and give it a colour reason.", "why": "Even three-point lighting looks like a product viewer.", "apply": "Name the source for each light: window, fire, screen, sky. Let some areas fall into shadow."},
+    {"id": "BL-12", "area": "topology", "rule": "Use quads with edge loops around anything that bends.", "why": "Triangles and n-gons pinch when the mesh deforms.", "apply": "At least three loops at elbows, knees and fingers. Loops circle the eyes and mouth."},
+    {"id": "BL-13", "area": "topology", "rule": "Spend polygons on the silhouette, not on flat areas.", "why": "The outline is what players see. Interior detail can live in the normal map.", "apply": "If removing an edge loop doesn't change the outline or the deformation, remove it."},
+    {"id": "BL-14", "area": "topology", "rule": "Apply scale, fix normals and close holes before rigging or export.", "why": "Unapplied scale breaks physics, bevels and game-engine import.", "apply": "Scale reads 1, 1, 1. No non-manifold edges unless the surface is meant to be open."},
+    {"id": "BL-15", "area": "materials", "rule": "Break perfect surfaces.", "why": "Uniform roughness and razor-sharp edges are the clearest signs of default 3D.", "apply": "Vary roughness, bevel edges that catch light, and put wear only where hands, feet or weather would cause it."},
+    {"id": "BL-16", "area": "scale", "rule": "Model at real-world size and include something of known size.", "why": "Without a reference, a castle and a toy look the same.", "apply": "1 unit is 1 metre. Add a door, a step or a person."}
+  ],
+  "ban_list": [
+    {"id": "BL-B1", "ban": "Turntable spin presented as a finished shot", "instead": "A shot with a subject, a viewpoint and one change."},
+    {"id": "BL-B2", "ban": "Default grey world with one point light", "instead": "A motivated key, a rim, and a sky or environment with a direction."},
+    {"id": "BL-B3", "ban": "Linear keyframes on characters or heavy objects", "instead": "Shaped curves with anticipation and settle."},
+    {"id": "BL-B4", "ban": "Purple and teal neon with fog to hide weak modelling", "instead": "Fix the silhouette, then choose colour from the story."},
+    {"id": "BL-B5", "ban": "Perfectly mirrored poses", "instead": "Shift the hips, tilt the shoulders the other way, and turn the head."},
+    {"id": "BL-B6", "ban": "Impact with no pause, no overshoot and no reaction", "instead": "Hit-stop, follow-through, and a target that responds."},
+    {"id": "BL-B7", "ban": "Floating contact between feet and ground", "instead": "Lock the planted foot and check it from a low side view."}
+  ],
+  "final_checks": [
+    "Is the action clear in the silhouette?",
+    "Can you tell how heavy it is with the sound off?",
+    "What is the light source for each light?",
+    "Does the camera feel held, mounted or alive, and is that a choice?"
+  ]
+}

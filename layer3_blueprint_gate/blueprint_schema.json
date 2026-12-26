@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fearlessgrowth300-coder/anti-slop-studio-os/blob/main/layer3_blueprint_gate/blueprint_schema.json",
+  "title": "Studio Blueprint",
+  "description": "The Freeze Rule. No making until this form passes. Every move states why it exists before it says how it is done.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["topics", "intent", "viewer", "subtext", "attention", "specs", "moves", "avoiding", "done_when"],
+  "properties": {
+    "topics": {
+      "description": "Which rulebooks this job uses. Must include every topic the interceptor found. You may add more.",
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {"enum": ["video_editing", "blender_3d", "viral_script"]}
+    },
+    "intent": {
+      "description": "One sentence: what this piece does to the person who sees it.",
+      "type": "string", "minLength": 25, "maxLength": 300
+    },
+    "viewer": {
+      "type": "object", "additionalProperties": false,
+      "required": ["who", "where", "before", "after"],
+      "properties": {
+        "who": {"type": "string", "minLength": 12, "description": "A specific person, not a demographic."},
+        "where": {"type": "string", "minLength": 6, "description": "Where they see it, and what they were doing."},
+        "before": {"type": "string", "minLength": 6, "description": "Their mood just before it starts."},
+        "after": {"type": "string", "minLength": 6, "description": "What they feel or do when it ends."}
+      }
+    },
+    "subtext": {
+      "type": "object", "additionalProperties": false,
+      "required": ["literal_ask", "real_ask", "channels"],
+      "properties": {
+        "literal_ask": {"type": "string", "minLength": 10},
+        "real_ask": {"type": "string", "minLength": 20, "description": "What they want to happen underneath the request. Must differ from literal_ask."},
+        "channels": {
+          "type": "object", "additionalProperties": false,
+          "required": ["tone", "body_language", "audience_vibe"],
+          "properties": {
+            "tone": {"$ref": "#/$defs/channel"},
+            "body_language": {"$ref": "#/$defs/channel"},
+            "audience_vibe": {"$ref": "#/$defs/channel"}
+          }
+        },
+        "assumptions": {"type": "array", "items": {"type": "string", "minLength": 8}, "description": "What you are guessing. Tell the user about these."}
+      }
+    },
+    "attention": {
+      "type": "object", "additionalProperties": false,
+      "required": ["hook", "open_question", "payoff", "boredom_risks"],
+      "properties": {
+        "hook": {"type": "string", "minLength": 12, "description": "Exactly what is seen or heard first."},
+        "open_question": {"type": "string", "minLength": 10, "description": "What the viewer needs to find out."},
+        "payoff": {"type": "string", "minLength": 10, "description": "How and when it is answered."},
+        "boredom_risks": {
+          "type": "array", "minItems": 2,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["where", "fix"],
+            "properties": {"where": {"type": "string", "minLength": 2}, "fix": {"type": "string", "minLength": 8}}
+          }
+        }
+      }
+    },
+    "specs": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "total_seconds": {"type": "number", "exclusiveMinimum": 0},
+        "aspect_ratio": {"type": "string", "pattern": "^\\d+(\\.\\d+)?:\\d+(\\.\\d+)?$"},
+        "fps": {"type": "number", "exclusiveMinimum": 0},
+        "silent": {"type": "boolean", "description": "True only when the piece is meant to have no sound."},
+        "camera": {"type": "string", "minLength": 15, "description": "Lens, position, and who or what is holding it."},
+        "light_sources": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 6}},
+        "speaker": {"type": "string", "minLength": 8, "description": "Who is talking and how they talk."},
+        "intentional_holds": {
+          "description": "Freezes, silences or black frames you want. The sandbox ignores problems inside these ranges.",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["start", "end", "why"],
+            "properties": {"start": {"type": "number", "minimum": 0}, "end": {"type": "number", "minimum": 0}, "why": {"type": "string", "minLength": 15}}
+          }
+        }
+      }
+    },
+    "moves": {
+      "description": "Every creative decision, in order. A move is a cut, camera change, pose, light, sound or line.",
+      "type": "array", "minItems": 3,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["at_seconds", "what", "why", "viewer_effect", "rule_refs", "rejected", "how"],
+        "properties": {
+          "at_seconds": {"type": "number", "minimum": 0, "description": "Use 0 for things that apply throughout."},
+          "what": {"type": "string", "minLength": 8},
+          "why": {"type": "string", "minLength": 30, "description": "The reason this exists. Not how it looks and not how it is done."},
+          "viewer_effect": {"type": "string", "minLength": 12, "description": "What the viewer feels or wonders because of it."},
+          "rule_refs": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^(VE|BL|VS)-[A-Z]?\\d{1,2}$"}},
+          "rejected": {"type": "string", "minLength": 12, "description": "The obvious choice you turned down, and why."},
+          "how": {"type": "string", "minLength": 12, "description": "Written last."}
+        }
+      }
+    },
+    "avoiding": {
+      "description": "Clichés this idea is most at risk of, and what you'll do instead.",
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["cliche", "instead"],
+        "properties": {"cliche": {"type": "string", "minLength": 5}, "instead": {"type": "string", "minLength": 8}}
+      }
+    },
+    "done_when": {
+      "description": "Checks somebody else could run.",
+      "type": "array", "minItems": 2, "items": {"type": "string", "minLength": 12}
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"topics": {"contains": {"const": "video_editing"}}}, "required": ["topics"]},
+      "then": {"properties": {"specs": {"required": ["total_seconds", "aspect_ratio"]}}}
+    },
+    {
+      "if": {"properties": {"topics": {"contains": {"const": "blender_3d"}}}, "required": ["topics"]},
+      "then": {"properties": {"specs": {"required": ["fps", "camera", "light_sources"]}}}
+    },
+    {
+      "if": {"properties": {"topics": {"contains": {"const": "viral_script"}}}, "required": ["topics"]},
+      "then": {"properties": {"specs": {"required": ["total_seconds", "speaker"]}}}
+    }
+  ],
+  "$defs": {
+    "channel": {
+      "type": "object", "additionalProperties": false, "required": ["status", "evidence"],
+      "properties": {
+        "status": {"enum": ["observed", "not_available"]},
+        "evidence": {"type": "string", "minLength": 15, "description": "What you saw, heard or read. If not_available, why."}
+      }
+    }
+  },
+  "x-gate": {
+    "min_rules_cited_per_topic": 3,
+    "why_how_overlap_max": 0.6,
+    "empty_reasons": [
+      "looks cool", "look cool", "looks good", "look good", "looks nice", "more engaging", "to engage", "makes it pop",
+      "make it pop", "eye-catching", "eye catching", "visually appealing", "visually stunning", "looks professional",
+      "more professional", "cinematic feel", "adds interest", "adds energy", "keeps it interesting", "best practice",
+      "grabs attention", "grab attention"
+    ]
+  }
+}

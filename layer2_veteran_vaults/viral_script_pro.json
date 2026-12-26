@@ -1,0 +1,83 @@
+{
+  "vault": "viral_script",
+  "title": "Spoken script rulebook",
+  "note": "Written for scripts people say out loud. Numbers are studio defaults. Language here is English, so adapt the banned list for other languages.",
+  "limits": {
+    "syllables_per_second": 4.6,
+    "hook_window_s": 3.0,
+    "retention_window_s": 15.0,
+    "breath_max_syllables": 34,
+    "flat_run_sentences": 4,
+    "tension_gap_max_s": 12.0,
+    "length_tolerance": 0.2
+  },
+  "rules": [
+    {"id": "VS-01", "area": "hook", "rule": "The first sentence contains a specific person, object or number, and something wrong.", "why": "Specific detail proves there is a real story. Trouble gives a reason to wait.", "apply": "Cut your first two sentences and see whether the third is a better opening. It often is."},
+    {"id": "VS-02", "area": "hook", "rule": "Open one question in 3 seconds and don't answer it before 15.", "why": "The unanswered question carries people through the setup.", "apply": "Write the question in the margin. Check that nothing before the 15-second mark gives the answer away."},
+    {"id": "VS-03", "area": "hook", "rule": "Between 3 and 15 seconds, prove the hook was honest and raise the cost.", "why": "This is where viewers decide whether they were tricked.", "apply": "Give one concrete detail that could only come from someone who was there, then say what could be lost."},
+    {"id": "VS-04", "area": "rhythm", "rule": "Mix long and short. Then stop.", "why": "The ear hears pattern. Breaking it creates emphasis without raising the voice.", "apply": "After two medium sentences, use one of five words or fewer."},
+    {"id": "VS-05", "area": "rhythm", "rule": "One breath, one idea.", "why": "If the speaker runs out of air, the listener runs out of attention.", "apply": "Read it aloud standing up. Split anything you can't finish comfortably."},
+    {"id": "VS-06", "area": "rhythm", "rule": "Put the strongest word at the end of the sentence.", "why": "The last word gets the pause, so it gets the weight.", "apply": "Rewrite so the surprise lands last. 'He sold it for a sandwich', not 'A sandwich was what he sold it for'."},
+    {"id": "VS-07", "area": "voice", "rule": "Write the way this person talks to one friend.", "why": "Speech to a crowd sounds like an advert.", "apply": "Use contractions, unfinished thoughts and real slang only if the speaker uses them. Replace 'you guys' with 'you'."},
+    {"id": "VS-08", "area": "voice", "rule": "Use plain verbs and things you can point a camera at.", "why": "Abstract nouns leave no picture in the mind.", "apply": "For every abstract noun, ask what it looks like on a Tuesday afternoon. Write that."},
+    {"id": "VS-09", "area": "structure", "rule": "Join beats with 'but' or 'so', never 'and then'.", "why": "'But' and 'so' mean cause and conflict. 'And then' is a list.", "apply": "Say the connector between each pair of beats out loud. If only 'and then' fits, cut or reorder."},
+    {"id": "VS-10", "area": "structure", "rule": "Open the next question before you close the current one.", "why": "A closed loop with nothing open is an exit.", "apply": "Mark every answer. The line before it should plant something new."},
+    {"id": "VS-11", "area": "structure", "rule": "Leave out what the picture already shows.", "why": "Saying and showing the same thing halves the information.", "apply": "Put the visual beside each line. Delete any line that only describes it."},
+    {"id": "VS-12", "area": "humour", "rule": "Say the ridiculous thing seriously, then move on.", "why": "Stopping to enjoy your own joke tells the audience it needed help.", "apply": "Put the funny word last. No 'lol', no explanation."},
+    {"id": "VS-13", "area": "truth", "rule": "Never invent facts, results, quotes or testimonials.", "why": "One false claim costs the audience's trust and can break advertising rules.", "apply": "Mark any number you can't source as [CHECK] and tell the user."},
+    {"id": "VS-14", "area": "ending", "rule": "End on the turn or an image, not a summary.", "why": "A summary tells people it's safe to leave early next time.", "apply": "Delete the last sentence. If the script still ends, leave it deleted."}
+  ],
+  "banned_phrases": [
+    {"phrase": "in today's fast-paced world", "instead": "Start with the actual moment"},
+    {"phrase": "in today's digital age", "instead": "Start with the actual moment"},
+    {"phrase": "hey guys", "instead": "Start with the hook"},
+    {"phrase": "welcome back to", "instead": "Start with the hook"},
+    {"phrase": "in this video", "instead": "Show it instead of announcing it"},
+    {"phrase": "without further ado", "instead": "Delete it"},
+    {"phrase": "let's dive in", "instead": "Say the next thing"},
+    {"phrase": "dive into", "instead": "look at, or just begin"},
+    {"phrase": "delve", "instead": "look, dig"},
+    {"phrase": "buckle up", "instead": "Delete it"},
+    {"phrase": "game-changer", "instead": "Say what changed"},
+    {"phrase": "game changer", "instead": "Say what changed"},
+    {"phrase": "unlock the", "instead": "Say what they'll be able to do"},
+    {"phrase": "unleash", "instead": "use, let out"},
+    {"phrase": "elevate your", "instead": "Say the visible result"},
+    {"phrase": "take it to the next level", "instead": "Say the visible result"},
+    {"phrase": "revolutionize", "instead": "change"},
+    {"phrase": "revolutionary", "severity": "warn", "instead": "Say what is new"},
+    {"phrase": "seamless", "severity": "warn", "instead": "easy, or say which step is gone"},
+    {"phrase": "leverage", "severity": "warn", "instead": "use"},
+    {"phrase": "harness the power", "instead": "use"},
+    {"phrase": "tapestry", "instead": "Name the actual parts"},
+    {"phrase": "testament to", "instead": "shows, proves"},
+    {"phrase": "embark on", "instead": "start"},
+    {"phrase": "navigate the complexities", "instead": "deal with"},
+    {"phrase": "in the realm of", "instead": "in"},
+    {"phrase": "it's important to note", "instead": "Say it"},
+    {"phrase": "at the end of the day", "severity": "warn", "instead": "Delete it"},
+    {"phrase": "the secret to", "severity": "warn", "instead": "Say the thing"},
+    {"phrase": "little did i know", "instead": "Show the moment you found out"},
+    {"phrase": "but here's the kicker", "instead": "Say it. The pause does the work"},
+    {"phrase": "here's the thing", "severity": "warn", "instead": "Say the thing"},
+    {"phrase": "let that sink in", "instead": "Stop talking"},
+    {"phrase": "imagine a world where", "instead": "Describe one person on one day"}
+  ],
+  "banned_patterns": [
+    {"id": "VS-P1", "regex": "\\b(?:it|this|that)(?:'s| is| was)(?: not|n't) (?:just |only |about )?[^.!?\\n]{2,50}[,.;\\u2014-]+ ?(?:it|this|that)(?:'s| is| was)\\b", "problem": "The 'it's not X, it's Y' shape", "instead": "State Y directly"},
+    {"id": "VS-P2", "regex": "\\b(?:the result|the best part|the catch|the problem|the twist)\\?", "problem": "A fake question answered straight away", "instead": "Say the answer"},
+    {"id": "VS-P3", "regex": "(?:^|[.!?]\\s+)no \\w+\\. no \\w+\\.", "problem": "The 'No X. No Y. Just Z.' slogan", "instead": "One plain sentence"}
+  ],
+  "ban_list": [
+    {"id": "VS-B1", "ban": "Greeting, channel name or topic announcement before the hook", "instead": "Start at the moment of trouble."},
+    {"id": "VS-B2", "ban": "Every line ending as a slogan", "instead": "One line worth quoting per script."},
+    {"id": "VS-B3", "ban": "Lists of three in every sentence", "instead": "Use the one item that matters."},
+    {"id": "VS-B4", "ban": "Invented customers, reviews or results", "instead": "Use real ones, or a clearly labelled example."}
+  ],
+  "final_checks": [
+    "Can you say it without looking down?",
+    "What question is open at 15 seconds?",
+    "Which line could only have come from this speaker?",
+    "Does the last line land, or does it explain?"
+  ]
+}

@@ -4,8 +4,11 @@
     studio = Studio.claude()
     print(studio.run("Write a 30-second TikTok script about my landlord").text)
 """
+from ._engine import why_gate
 from .studio import Result, Studio, StudioError
 from .renderers import render_in_blender
 
-__all__ = ["Studio", "Result", "StudioError", "render_in_blender"]
-__version__ = "1.0.0"
+WhyGateError = why_gate.WhyGateError
+
+__all__ = ["Studio", "Result", "StudioError", "WhyGateError", "render_in_blender"]
+__version__ = "1.1.0"

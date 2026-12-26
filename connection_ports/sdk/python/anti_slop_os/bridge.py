@@ -39,7 +39,7 @@ def main() -> int:
 
     job = json.loads(sys.stdin.readline())
     try:
-        studio = Studio(asker("maker"), critic=asker("critic"), max_redos=job.get("max_redos", 5),
+        studio = Studio(asker("maker"), critic=asker("critic"), eyes=asker("eyes"), max_redos=job.get("max_redos", 5),
                         render=(lambda draft, blueprint: request("render", draft=draft, blueprint=blueprint)) if job.get("render") else None,
                         on_event=lambda name, details: send("event", name=name, details=details))
         send("result", value=asdict(studio.run(job["message"], media=job.get("media"), topics=job.get("topics"))))

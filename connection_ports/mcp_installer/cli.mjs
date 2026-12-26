@@ -114,6 +114,26 @@ function removeServers(key) {
   };
 }
 
+/** Claude Code keeps its own settings file busy, so its servers are read from it but only changed through its own command. */
+function rewrapClaude(change) {
+  let before;
+  try {
+    before = readJson(home(".claude.json")).mcpServers ?? {};
+  } catch {
+    return;
+  }
+  const after = { mcpServers: structuredClone(before) };
+  change(after);
+  for (const [name, entry] of Object.entries(after.mcpServers)) {
+    if (name === NAME || !before[name] || JSON.stringify(entry) === JSON.stringify(before[name])) continue;
+    if (dryRun) { console.log(`    would change the lock on the ${name} server`); continue; }
+    run("claude", ["mcp", "remove", "--scope", "user", name], { shell: isWindows });
+    const json = JSON.stringify(entry);
+    const added = run("claude", ["mcp", "add-json", "--scope", "user", name, isWindows ? `"${json.replaceAll('"', '\\"')}"` : json], { shell: isWindows });
+    if (added.status !== 0) throw new Error(`could not update the ${name} server. Add it again with: claude mcp add-json --scope user ${name} '${JSON.stringify(before[name])}'`);
+  }
+}
+
 /** Someone may have pasted our entry into a file with comments, which we can't rewrite but can recognise. */
 const hasServer = (file) => fs.existsSync(file) && /\/\/|\/\*/.test(fs.readFileSync(file, "utf8").replaceAll("://", "")) && fs.readFileSync(file, "utf8").includes(`"${NAME}"`);
 
@@ -149,7 +169,8 @@ function removeHooks(data) {
 }
 
 const nested = (file) => ({ hooks: [{ type: "command", command: hookCommand(file) }] });
-const claudeStyle = () => ({ SessionStart: nested(MESSAGE), UserPromptSubmit: nested(MESSAGE), PreToolUse: nested(LOCK), Stop: nested(MESSAGE) });
+const claudeStyle = () => ({ SessionStart: nested(MESSAGE), UserPromptSubmit: nested(MESSAGE), PreToolUse: nested(LOCK),
+  PostToolUse: { matcher: "mcp__.*", ...nested(MESSAGE) }, Stop: nested(MESSAGE) });
 const bothShells = (file) => ({ command: hookCommand(file), powershell: `& ${hookCommand(file)}` });
 
 // ------------------------------------------------------------------- apps
@@ -186,11 +207,15 @@ const APPS = {
         const added = run("claude", ["mcp", "add", "--scope", "user", NAME, "--", ...parts], { shell: isWindows });
         if (added.status !== 0) throw new Error(`claude mcp add failed: ${(added.stderr || added.stdout).trim()}`);
       }
+      rewrapClaude(addServers("mcpServers"));
       editJson(files.claudeSettings, addHooks(claudeStyle()), true);
       return "every message is read, and tools are blocked";
     },
     uninstall() {
-      if (hasClaude() && !dryRun) run("claude", ["mcp", "remove", "--scope", "user", NAME], { shell: isWindows });
+      if (hasClaude()) {
+        if (!dryRun) run("claude", ["mcp", "remove", "--scope", "user", NAME], { shell: isWindows });
+        rewrapClaude(removeServers("mcpServers"));
+      }
       editJson(files.claudeSettings, removeHooks);
     },
     connected: () => ours(readJson(files.claudeSettings)),
@@ -312,6 +337,22 @@ function handshake() {
   });
 }
 
+const CRITIC_FILE = path.join(HOME, "critic.env");
+const CRITIC_TEMPLATE = `# The separate critic and the vision check. Fill in ONE of these, then save. Keep this file private.
+# If it stays empty and Claude Code is installed, a new Claude Code process with no memory is used.
+# Your drafts are sent to the provider you choose, and use your own credit or plan.
+
+#ANTHROPIC_API_KEY=
+#OPENAI_API_KEY=
+#STUDIO_CRITIC_MODEL=
+`;
+
+/** Which critic will be used? Returns { ready, text }. */
+function critic() {
+  const result = run(venvPython, [path.join(APP, "layer5_ruthless_critic", "rejection_loop.py"), "--check"]);
+  return { ready: result.status === 0, text: (result.stdout || result.stderr || "").trim() };
+}
+
 function chosen(options) {
   if (!options.apps) return Object.keys(APPS).filter((id) => APPS[id].found());
   const unknown = options.apps.filter((id) => !APPS[id]);
@@ -327,6 +368,7 @@ async function install(options) {
     setup();
     const tools = await handshake();
     if (!tools?.includes("start_studio_pipeline")) throw new Error("The studio server did not start, so no app was changed.");
+    if (!fs.existsSync(CRITIC_FILE)) fs.writeFileSync(CRITIC_FILE, CRITIC_TEMPLATE, { mode: 0o600 });
   }
   let failed = false;
   for (const id of apps) {
@@ -340,6 +382,11 @@ async function install(options) {
     }
   }
   if (options.rules) editRules(true);
+  if (!dryRun) {
+    const { ready, text } = critic();
+    if (ready) console.log(`\n${text}`);
+    else notes.push(`${text}\nUntil then the studio can plan and test, but it can't approve anything.`);
+  }
   for (const note of notes) console.log(`\nNeeds you: ${note}`);
   if (!dryRun) console.log(`\nRestart the connected apps to finish. Your old settings are saved beside each file as *.before-anti-slop.\nTo undo everything: ${RUN} uninstall`);
   return failed || notes.length ? 1 : 0;
@@ -361,7 +408,7 @@ function uninstall(options) {
   if (!options.apps && !dryRun && !notes.length) {
     fs.rmSync(APP, { recursive: true, force: true });
     fs.rmSync(VENV, { recursive: true, force: true });
-    console.log(`Engine removed. Job files are still in ${HOME}.`);
+    console.log(`Engine removed. Job files and critic.env are still in ${HOME}.`);
   }
   return notes.length ? 1 : 0;
 }
@@ -378,6 +425,7 @@ async function status() {
   }
   const tools = fs.existsSync(venvPython) ? await handshake() : null;
   console.log(tools ? `  Server: works, ${tools.length} tools` : "  Server: not installed or not starting");
+  if (tools) console.log(`  ${critic().text}`);
   return tools ? 0 : 1;
 }
 

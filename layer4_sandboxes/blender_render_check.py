@@ -3,7 +3,7 @@
 
 Opens a .blend file in background mode and renders small views: the shot camera
 at several frames, a turnaround, and a solid black silhouette. It also measures
-topology, scale, lights, exposure and movement. The original file is never saved.
+topology, scale, lights, exposure, movement and anything sinking through the floor. The original file is never saved.
 
     python layer4_sandboxes/blender_render_check.py scene.blend --out /tmp/check
     python layer4_sandboxes/blender_render_check.py scene.blend --subject Knight --frames 1,14,16,24
@@ -93,6 +93,13 @@ def inside(args) -> None:
         report = {"kind": "blender", "hard_fails": hard, "warnings": warn, "images": [], **extra}
         (out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
+    hidden_before = {o.name for o in scene.objects if o.hide_render}
+
+    def _parents(o):
+        while o.parent:
+            o = o.parent
+            yield o
+
     meshes = [o for o in scene.objects if o.type == "MESH" and not o.hide_render and len(o.data.polygons)]
     if not meshes:
         hard.append("There is no visible mesh in the scene.")
@@ -172,6 +179,45 @@ def inside(args) -> None:
         if inner.size >= 6 and variation < lim["constant_speed_variation_min"]:
             warn.append(f"{name} moves at a constant speed, which looks weightless. Shape the curve.")
     motion.sort(key=lambda m: -m["peak_speed_m_per_s"])
+
+    # ---- floor: the largest thin, level surface. Anything standing over it must not sink into it.
+    def world_points(o):
+        evaluated = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        mesh = evaluated.to_mesh()
+        flat = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+        mesh.vertices.foreach_get("co", flat)
+        evaluated.to_mesh_clear()
+        matrix = np.array(evaluated.matrix_world)
+        return flat.reshape(-1, 3) @ matrix[:3, :3].T + matrix[:3, 3]
+
+    floors = []
+    for o in meshes:
+        if o in subject:
+            continue
+        pts = world_points(o)
+        size = pts.max(0) - pts.min(0)
+        if size[2] <= 0.02 * max(size[0], size[1]):
+            floors.append((float(size[0] * size[1]), o.name, float(pts[:, 2].max()), pts.min(0), pts.max(0)))
+    floor_report = None
+    if floors:
+        _, floor_name, top, low_corner, high_corner = max(floors, key=lambda f: f[0])
+        floor_report = {"name": floor_name, "height": round(top, 3), "sunk": []}
+        step = max(1, len(sample) // 24)
+        deepest: dict[str, tuple[float, int]] = {}
+        for f in (list(sample)[::step] if movers else [first]):
+            scene.frame_set(f)
+            for o in subject:
+                pts = world_points(o)
+                over = (pts[:, 0] > low_corner[0]) & (pts[:, 0] < high_corner[0]) & (pts[:, 1] > low_corner[1]) & (pts[:, 1] < high_corner[1])
+                if not over.any():
+                    continue
+                depth = top - float(pts[over, 2].min())
+                allowed = max(0.01, 0.02 * float(np.ptp(pts[:, 2])))
+                if depth > allowed and depth > deepest.get(o.name, (0, 0))[0]:
+                    deepest[o.name] = (depth, f)
+        for name, (depth, f) in deepest.items():
+            floor_report["sunk"].append({"object": name, "depth_m": round(depth, 3), "frame": f})
+            warn.append(f"{name} sinks {depth:.2f} m into {floor_name} at frame {f}.")
 
     # ---- lights and camera
     lights = [{"name": o.name, "type": o.data.type, "energy": round(o.data.energy, 1)}
@@ -279,13 +325,14 @@ def inside(args) -> None:
     scene.collection.objects.link(helper)
     distance = radius / math.sin(data.angle / 2) * 1.05
     turns = []
-    for name, direction in (("front", (0, -1, 0.1)), ("side", (1, 0, 0.1)), ("three_quarter", (0.8, -1, 0.5)), ("top", (0, -0.01, 1))):
+    for name, direction in (("front", (0, -1, 0.1)), ("side", (1, 0, 0.1)), ("three_quarter", (0.8, -1, 0.5)), ("top", (0, -0.01, 1)),
+                            ("ground", (0.6, -1, 0.02))):
         way = Vector(direction).normalized()
         helper.location = centre + way * distance
         helper.rotation_euler = (-way).to_track_quat("-Z", "Y").to_euler()
         turns.append(shoot(f"turn_{name}", helper, SIZE // 2, SIZE // 2))
-    images.append(save_sheet("sheet_turnaround", turns, 4))
-    guide.append(f"sheet_turnaround: front, side, three-quarter and top at frame {key}")
+    images.append(save_sheet("sheet_turnaround", turns, 5))
+    guide.append(f"sheet_turnaround: front, side, three-quarter, top and ground level at frame {key}")
 
     # ---- silhouettes: subject only, solid black on white
     r.film_transparent = True
@@ -310,7 +357,9 @@ def inside(args) -> None:
     images.append(save_sheet("sheet_silhouette", outlines, min(4, len(outlines))))
     guide.append(f"sheet_silhouette: subject outline at frames {frames if camera else [key]}")
 
-    finish(blender=bpy.app.version_string, engine=engine, fps=round(fps, 2), frame_range=[first, last], subject=[o.name for o in subject],
+    objects = [{"name": o.name, "groups": [p.name for p in _parents(o)] + [c.name for c in o.users_collection if c != scene.collection]}
+               for o in scene.objects if o.type in {"MESH", "CURVE", "SURFACE", "META", "FONT"} and o.name not in hidden_before]
+    finish(objects=objects, floor=floor_report, blender=bpy.app.version_string, engine=engine, fps=round(fps, 2), frame_range=[first, last], subject=[o.name for o in subject],
            meshes=mesh_report, lights=lights, camera=cam_report, motion=motion[:12], images=images, image_guide="; ".join(guide))
 
 

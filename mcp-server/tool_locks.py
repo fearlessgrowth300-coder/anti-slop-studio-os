@@ -5,8 +5,9 @@ It can block in two places:
 
     --hook                   Hook that runs before each tool call. Blocks any matching tool in the session.
                              Understands Claude Code, Cursor, VS Code (Copilot) and Devin Desktop (Windsurf).
-    --wrap TOPIC -- COMMAND  Sits in front of another MCP server (for example blender-mcp) in any
-                             MCP app. Locked calls never reach that server.
+    --wrap TOPIC -- COMMAND  Sits in front of another MCP server (for example mcp-for-blender) in any
+                             MCP app. Locked calls never reach that server. With blender_3d it also takes a
+                             viewport picture after every change and sends it back to the AI.
 
 And for you, the human:
 
@@ -26,21 +27,14 @@ import subprocess
 import sys
 import threading
 import time
-from difflib import SequenceMatcher
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from layer1_psychology.subtext_scanner import check_reading  # noqa: E402
+from layer3_blueprint_gate.why_gate import SCHEMA_PATH, VAULTS, WhyGateError, enforce, load_vault  # noqa: E402, F401
 
-SCHEMA_PATH = ROOT / "layer3_blueprint_gate" / "blueprint_schema.json"
-VAULTS = {
-    "video_editing": ROOT / "layer2_veteran_vaults" / "video_editing_pro.json",
-    "blender_3d": ROOT / "layer2_veteran_vaults" / "blender_3d_game.json",
-    "viral_script": ROOT / "layer2_veteran_vaults" / "viral_script_pro.json",
-}
 OPEN_STAGES = {"approved", "in_review", "redo", "passed", "released"}
 
 
@@ -77,71 +71,6 @@ def save_state(state: dict) -> None:
 
 def is_off(state: dict | None = None) -> bool:
     return os.environ.get("STUDIO_OFF") == "1" or bool((load_state() if state is None else state).get("off"))
-
-
-def load_vault(topic: str) -> dict:
-    return json.loads(VAULTS[topic].read_text(encoding="utf-8"))
-
-
-# ----------------------------------------------------------------- blueprint gate
-
-def review_blueprint(blueprint: dict, job: dict) -> list[str]:
-    """Return every reason the blueprint can't be approved. An empty list opens the lock."""
-    from jsonschema import Draft202012Validator
-
-    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
-    gate = schema["x-gate"]
-    errors = sorted(Draft202012Validator(schema).iter_errors(blueprint), key=lambda e: [str(p) for p in e.path])
-    if errors:
-        return [f"{'.'.join(map(str, e.path)) or 'blueprint'}: {e.message[:220]}" for e in errors[:15]]
-
-    problems = []
-    missing = set(job["topics"]) - set(blueprint["topics"])
-    if missing:
-        problems.append(f"topics must include {', '.join(sorted(missing))}.")
-
-    sub = blueprint["subtext"]
-    if SequenceMatcher(None, sub["literal_ask"].lower(), sub["real_ask"].lower()).ratio() > 0.8:
-        problems.append("subtext.real_ask repeats literal_ask. Say what they want to happen underneath the request.")
-    problems += check_reading(sub["channels"], job.get("media"))
-
-    rules = {t: {r["id"] for r in load_vault(t)["rules"]} for t in blueprint["topics"]}
-    known = set().union(*rules.values())
-    cited: set[str] = set()
-    whys: dict[str, int] = {}
-    total = blueprint["specs"].get("total_seconds")
-    for i, move in enumerate(blueprint["moves"]):
-        name = f"moves.{i}"
-        unknown = set(move["rule_refs"]) - known
-        if unknown:
-            problems.append(f"{name}.rule_refs: {', '.join(sorted(unknown))} is not a rule in the loaded rulebooks. Cite rules, not ban-list items.")
-        cited |= set(move["rule_refs"])
-        why = move["why"].lower().strip()
-        filler = next((p for p in gate["empty_reasons"] if p in why), None)
-        if filler:
-            problems.append(f"{name}.why says \"{filler}\". That fits any move. Say what this one does here.")
-        if SequenceMatcher(None, why, move["how"].lower()).ratio() > gate["why_how_overlap_max"]:
-            problems.append(f"{name}: why and how say the same thing. The why is the reason, the how is the method.")
-        if why in whys:
-            problems.append(f"{name}.why is copied from moves.{whys[why]}. Each move needs its own reason.")
-        whys.setdefault(why, i)
-        if total and move["at_seconds"] > total:
-            problems.append(f"{name}.at_seconds is after the end of the piece ({total}s).")
-    for topic, ids in rules.items():
-        if len(cited & ids) < gate["min_rules_cited_per_topic"]:
-            problems.append(f"Use at least {gate['min_rules_cited_per_topic']} different {topic} rules across the moves (found {len(cited & ids)}).")
-
-    if "viral_script" in blueprint["topics"]:
-        hook = blueprint["attention"]["hook"].lower()
-        for item in load_vault("viral_script")["banned_phrases"]:
-            if item.get("severity") != "warn" and item["phrase"] in hook:
-                problems.append(f"attention.hook uses \"{item['phrase']}\". Instead: {item['instead']}.")
-    for i, hold in enumerate(blueprint["specs"].get("intentional_holds", [])):
-        if hold["end"] <= hold["start"]:
-            problems.append(f"specs.intentional_holds.{i}: end must be after start.")
-        elif total and hold["end"] - hold["start"] > total / 2:
-            problems.append(f"specs.intentional_holds.{i} covers more than half the piece. Holds are exceptions.")
-    return problems
 
 
 # -------------------------------------------------------------- which tool is this?
@@ -282,19 +211,118 @@ def pre_tool_use_hook() -> int:
     return 0
 
 
+class Eyes:
+    """LAW 2, live. After each making call that worked, ask the same server for a viewport picture and attach it to the answer.
+
+    It sits between the two pipes: answers to making calls are held back until the picture arrives, or for WAIT seconds at most.
+    """
+    WAIT = 25
+    # The screenshot tools of the known Blender servers, best first.
+    TOOLS = (("look", {"mode": "viewport", "shading": "material"}), ("get_viewport_screenshot", {"max_size": 768}),
+             ("get_screenshot_of_area_as_image", {"area_ui_type": "VIEW_3D"}), ("get_screenshot_of_window_as_image", {}))
+
+    def __init__(self, to_child, to_client):
+        self.to_child, self.to_client = to_child, to_client
+        self.guard = threading.RLock()
+        self.calls: dict[str, dict | None] = {}     # making calls on their way: id -> _meta
+        self.waiting: dict[str, dict] = {}          # our own requests: id -> the held answer
+        self.tools: set[str] | None = None
+        self.count = 0
+
+    def watch(self, message: dict) -> None:
+        with self.guard:
+            self.calls[json.dumps(message["id"])] = (message.get("params") or {}).get("_meta")
+
+    def answer(self, message: dict) -> bool:
+        """Handle a message from the server. Returns True if it was taken and must not be forwarded."""
+        result = message.get("result")
+        key = json.dumps(message.get("id"))
+        with self.guard:
+            if isinstance(result, dict) and isinstance(result.get("tools"), list):
+                self.tools = {str(t.get("name")) for t in result["tools"] if isinstance(t, dict)} | (self.tools or set())
+            held = self.waiting.pop(key, None)
+            if held is not None:
+                if held["stage"] == "list":
+                    self.look(held["message"], held["meta"])
+                else:
+                    self.release(held["message"], result if isinstance(result, dict) else {})
+                return True
+            if str(message.get("id", "")).startswith("studio-eyes-") and "method" not in message:
+                return True  # a picture that came too late
+            if "method" in message or key not in self.calls:
+                return False
+            meta = self.calls.pop(key)
+            if not isinstance(result, dict) or result.get("isError") or not isinstance(result.get("content"), list):
+                return False
+            if self.tools is None:
+                self.request("list", "tools/list", {}, message, meta)
+            else:
+                self.look(message, meta)
+            return True
+
+    def look(self, message: dict, meta: dict | None) -> None:
+        for name, arguments in self.TOOLS:
+            if name in (self.tools or ()):
+                return self.request("picture", "tools/call", {"name": name, "arguments": arguments}, message, meta)
+        self.release(message, {})
+
+    def request(self, stage: str, method: str, params: dict, message: dict, meta: dict | None) -> None:
+        self.count += 1
+        key = f"studio-eyes-{self.count}"
+        if meta:  # newer MCP versions carry the session details here
+            params = {**params, "_meta": {k: v for k, v in meta.items() if k != "progressToken"}}
+        self.waiting[json.dumps(key)] = {"stage": stage, "message": message, "meta": meta}
+        timer = threading.Timer(self.WAIT, self.give_up, [json.dumps(key)])
+        timer.daemon = True
+        timer.start()
+        self.to_child(json.dumps({"jsonrpc": "2.0", "id": key, "method": method, "params": params}).encode() + b"\n")
+
+    def give_up(self, key: str) -> None:
+        with self.guard:
+            held = self.waiting.pop(key, None)
+            if held:
+                self.release(held["message"], {})
+
+    def release(self, message: dict, picture: dict) -> None:
+        from layer4_sandboxes import loopback
+        images = [] if picture.get("isError") else [c for c in picture.get("content") or [] if isinstance(c, dict) and c.get("type") == "image"]
+        note = loopback.questions_text("blender") + "\nFix what you find before you go on."
+        if not images:
+            note = "The studio could not take a picture this time. Take a screenshot of the 3D viewport yourself. " + note
+        message["result"]["content"] = [*message["result"]["content"], {"type": "text", "text": note}, *images]
+        self.to_client(json.dumps(message, ensure_ascii=False).encode() + b"\n")
+
+
 def wrap(topic: str, command: list[str]) -> int:
-    """Pass MCP messages through to another server and answer locked tool calls ourselves."""
+    """Pass MCP messages through to another server, answer locked tool calls ourselves, and send pictures back after each change."""
     program = shutil.which(command[0]) or command[0]
     child = subprocess.Popen([program, *command[1:]], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    writing = threading.Lock()
+    to_client, to_server = threading.Lock(), threading.Lock()
 
     def send(line: bytes) -> None:
-        with writing:
+        with to_client:
             sys.stdout.buffer.write(line)
             sys.stdout.buffer.flush()
 
+    def forward(line: bytes) -> None:
+        with to_server:
+            try:
+                child.stdin.write(line)
+                child.stdin.flush()
+            except (OSError, ValueError):
+                pass  # the server is gone, and the watcher below ends this process
+
+    eyes = Eyes(forward, send) if topic == "blender_3d" else None
+
     def pump() -> None:
         for line in child.stdout:
+            if eyes:
+                try:
+                    message = json.loads(line)
+                    if isinstance(message, dict) and eyes.answer(message):
+                        continue
+                except ValueError:
+                    pass
             send(line)
 
     reader = threading.Thread(target=pump, daemon=True)
@@ -312,17 +340,16 @@ def wrap(topic: str, command: list[str]) -> int:
             continue
         if isinstance(message, dict) and message.get("method") == "tools/call":
             params = message.get("params") or {}
-            allowed, reason = check(str(params.get("name", "")), params.get("arguments") or {}, topic)
+            name = str(params.get("name", ""))
+            allowed, reason = check(name, params.get("arguments") or {}, topic)
             if not allowed:
                 if "id" in message:
                     send(json.dumps({"jsonrpc": "2.0", "id": message["id"],
                                      "result": {"resultType": "complete", "content": [{"type": "text", "text": reason}], "isError": True}}).encode() + b"\n")
                 continue
-        try:
-            child.stdin.write(line)
-            child.stdin.flush()
-        except (BrokenPipeError, OSError):
-            break
+            if eyes and "id" in message and not READ_ONLY.match(name) and not is_off():
+                eyes.watch(message)
+        forward(line)
     try:
         child.stdin.close()
         return child.wait(timeout=10)

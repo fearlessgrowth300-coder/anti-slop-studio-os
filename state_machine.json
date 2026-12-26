@@ -1,7 +1,12 @@
 {
   "name": "anti-slop-studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "purpose": "The order of work for every message. A state may only be left through one of its exits.",
+  "laws": {
+    "why_gate": "Every cut, object and paragraph has its own specific human_reason. Anything made without one is rejected.",
+    "loopback": "Pictures and the sound wave of the work are looked at, and every question is answered with evidence, before anyone judges it.",
+    "cold_critic": "The critic is a fresh agent that never sees the plan's reasons, the maker's notes or earlier verdicts. If that isn't possible, the result is labelled self-review."
+  },
   "start": "READ_MESSAGE",
   "max_redos": 5,
   "pass_score": 7,
@@ -9,22 +14,58 @@
     "READ_MESSAGE": {
       "do": "Decide whether something is being made or changed.",
       "exits": [
-        {"when": "Nothing is being made", "go": "ANSWER_NORMALLY"},
-        {"when": "Something is being made or changed", "go": "SUBTEXT"}
+        {
+          "when": "Nothing is being made",
+          "go": "ANSWER_NORMALLY"
+        },
+        {
+          "when": "Something is being made or changed",
+          "go": "SUBTEXT"
+        }
       ]
     },
-    "ANSWER_NORMALLY": {"do": "Answer the message. Show no studio blocks.", "exits": [{"when": "Answered", "go": "END"}]},
+    "ANSWER_NORMALLY": {
+      "do": "Answer the message. Show no studio blocks.",
+      "exits": [
+        {
+          "when": "Answered",
+          "go": "END"
+        }
+      ]
+    },
     "SUBTEXT": {
-      "read": ["layer1_psychology/attention_model.md"],
+      "read": [
+        "layer1_psychology/attention_model.md"
+      ],
       "do": "Separate the literal ask from the real ask. Observe tone, body language and audience vibe in any attached media.",
-      "must_have": ["literal_ask", "real_ask", "tone", "body_language", "audience_vibe"],
+      "must_have": [
+        "literal_ask",
+        "real_ask",
+        "tone",
+        "body_language",
+        "audience_vibe"
+      ],
       "never": "Invent an observation. Write not_available and the reason.",
       "exits": [
-        {"when": "Two readings would lead to clearly different work and a guess would waste it", "go": "ASK_USER"},
-        {"when": "The real ask is written down", "go": "RULEBOOK"}
+        {
+          "when": "Two readings would lead to clearly different work and a guess would waste it",
+          "go": "ASK_USER"
+        },
+        {
+          "when": "The real ask is written down",
+          "go": "RULEBOOK"
+        }
       ]
     },
-    "ASK_USER": {"do": "Ask one question, then wait.", "exits": [{"when": "The user answers", "go": "SUBTEXT"}]},
+    "ASK_USER": {
+      "do": "Ask one question, then wait.",
+      "exits": [
+        {
+          "when": "The user answers",
+          "go": "SUBTEXT"
+        }
+      ]
+    },
     "RULEBOOK": {
       "read_by_topic": {
         "video_editing": "layer2_veteran_vaults/video_editing_pro.json",
@@ -32,25 +73,48 @@
         "viral_script": "layer2_veteran_vaults/viral_script_pro.json"
       },
       "do": "Load every rulebook that fits. Captions, posts and ads use viral_script.",
-      "exits": [{"when": "Rules, limits and ban-list are loaded", "go": "BLUEPRINT"}]
+      "exits": [
+        {
+          "when": "Rules, limits and ban-list are loaded",
+          "go": "BLUEPRINT"
+        }
+      ]
     },
     "BLUEPRINT": {
-      "read": ["layer3_blueprint_gate/blueprint_schema.json"],
-      "do": "Plan every move. Write why before how.",
+      "read": [
+        "layer3_blueprint_gate/blueprint_schema.json"
+      ],
+      "do": "Give every cut, object and paragraph a human_reason, written before how.",
       "must_show": "<Blueprint>",
       "gate": [
-        "At least three moves, each with its own reason",
+        "At least three moves, and one for every cut, 3D object and script paragraph",
+        "Each has its own human_reason: what a person feels or understands there that they would miss without it",
+        "No reason that would fit any piece, such as 'looks cool' or 'more engaging'",
         "Each move cites a rule id that exists in the loaded rulebook",
         "At least three different rules per topic",
-        "No reason that would fit any piece, such as 'looks cool' or 'more engaging'",
         "Two clichés named, each with a replacement"
       ],
       "exits": [
-        {"when": "Every gate line is true", "go": "DRAFT"},
-        {"when": "Any gate line is false", "go": "BLUEPRINT"}
+        {
+          "when": "Every gate line is true",
+          "go": "DRAFT"
+        },
+        {
+          "when": "Any gate line is false",
+          "go": "BLUEPRINT"
+        }
+      ],
+      "run_if_possible": "python layer3_blueprint_gate/why_gate.py FILE"
+    },
+    "DRAFT": {
+      "do": "Make the work move by move. Don't show it.",
+      "exits": [
+        {
+          "when": "The draft is complete",
+          "go": "SANDBOX"
+        }
       ]
     },
-    "DRAFT": {"do": "Make the work move by move. Don't show it.", "exits": [{"when": "The draft is complete", "go": "SANDBOX"}]},
     "SANDBOX": {
       "run_if_possible": {
         "viral_script": "python layer4_sandboxes/script_read_aloud.py FILE --target-seconds N",
@@ -60,24 +124,112 @@
       "otherwise": "Check by reading: banned phrases, limits, breath length, rhythm and the first three seconds.",
       "never": "Claim a test that was not run.",
       "exits": [
-        {"when": "A measured or banned problem was found and re-dos are left", "go": "REDO"},
-        {"when": "Otherwise", "go": "CRITIC"}
+        {
+          "when": "A measured, banned or unexplained problem was found and re-dos are left",
+          "go": "REDO"
+        },
+        {
+          "when": "There are pictures or video",
+          "go": "LOOK"
+        },
+        {
+          "when": "Otherwise",
+          "go": "CRITIC"
+        }
+      ],
+      "also": "Compare the draft with the blueprint. A cut, object or paragraph without a human_reason is a problem."
+    },
+    "LOOK": {
+      "do": "Open every picture and the sound wave. Look at what you just built.",
+      "answer_with_evidence": [
+        "Is anything clipping through the floor or another object, or floating?",
+        "Is the screen cluttered?",
+        "Does any pause or movement feel awkward?",
+        "Is anything unreadable, repeated, or lost in the dark?"
+      ],
+      "never": "Describe a picture that was not opened.",
+      "exits": [
+        {
+          "when": "Any answer is yes and re-dos are left",
+          "go": "REDO"
+        },
+        {
+          "when": "Otherwise",
+          "go": "CRITIC"
+        }
       ]
     },
     "CRITIC": {
-      "read": ["layer5_ruthless_critic/director_persona.md"],
-      "do": "Judge as the rival director. Use a fresh sub-agent when one is available.",
-      "scores": ["hook", "pacing", "craft", "originality", "truth"],
+      "read": [
+        "layer5_ruthless_critic/director_persona.md"
+      ],
+      "do": "Start a fresh sub-agent as the rival director. If that isn't possible, judge it yourself and label it self-review.",
+      "scores": [
+        "hook",
+        "pacing",
+        "craft",
+        "originality",
+        "truth"
+      ],
       "must_show": "<Critic_Score>",
       "exits": [
-        {"when": "All scores are at least pass_score and nothing serious is left", "go": "DELIVER"},
-        {"when": "It fails and fewer than max_redos re-dos were used", "go": "REDO"},
-        {"when": "It fails and max_redos re-dos were used", "go": "DELIVER_WITH_PROBLEMS"}
+        {
+          "when": "All scores are at least pass_score and nothing serious is left",
+          "go": "DELIVER"
+        },
+        {
+          "when": "It fails and fewer than max_redos re-dos were used",
+          "go": "REDO"
+        },
+        {
+          "when": "It fails and max_redos re-dos were used",
+          "go": "DELIVER_WITH_PROBLEMS"
+        }
+      ],
+      "give_only": [
+        "director_persona.md",
+        "the user's request",
+        "who the viewer is",
+        "measurements",
+        "the draft"
+      ],
+      "never_give": [
+        "the blueprint",
+        "any human_reason",
+        "the maker's notes",
+        "the number of re-dos",
+        "earlier verdicts"
       ]
     },
-    "REDO": {"do": "Count one re-do. Fix the cause and protect the strongest moment.", "exits": [{"when": "The draft has changed", "go": "SANDBOX"}]},
-    "DELIVER": {"do": "Show both blocks, then the final work.", "exits": [{"when": "Shown", "go": "END"}]},
-    "DELIVER_WITH_PROBLEMS": {"do": "Show both blocks, the best version, and a plain list of what is still wrong.", "exits": [{"when": "Shown", "go": "END"}]},
-    "END": {"exits": []}
+    "REDO": {
+      "do": "Count one re-do. Fix the cause and protect the strongest moment.",
+      "exits": [
+        {
+          "when": "The draft has changed",
+          "go": "SANDBOX"
+        }
+      ]
+    },
+    "DELIVER": {
+      "do": "Show both blocks, then the final work.",
+      "exits": [
+        {
+          "when": "Shown",
+          "go": "END"
+        }
+      ]
+    },
+    "DELIVER_WITH_PROBLEMS": {
+      "do": "Show both blocks, the best version, and a plain list of what is still wrong.",
+      "exits": [
+        {
+          "when": "Shown",
+          "go": "END"
+        }
+      ]
+    },
+    "END": {
+      "exits": []
+    }
   }
 }

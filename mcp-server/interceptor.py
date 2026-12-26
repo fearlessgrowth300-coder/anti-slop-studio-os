@@ -15,7 +15,9 @@ Devin Desktop, VS Code). Both share one job:
 """
 from __future__ import annotations
 
+import concurrent.futures
 import json
+import os
 import re
 import sys
 import time
@@ -30,6 +32,8 @@ for folder in (HERE, ROOT):
 
 import tool_locks as locks  # noqa: E402
 from layer1_psychology.subtext_scanner import media_kind, scan  # noqa: E402
+from layer3_blueprint_gate import why_gate  # noqa: E402
+from layer4_sandboxes import loopback  # noqa: E402
 from layer5_ruthless_critic import rejection_loop as loop  # noqa: E402
 
 # ----------------------------------------------------------- reading the message
@@ -123,7 +127,7 @@ def full_brief(job: dict, submit: str = "call studio_submit_blueprint", then: st
     for topic in job["topics"]:
         vault = {k: v for k, v in locks.load_vault(topic).items() if k != "banned_patterns"}
         parts.append(f"## LAYER 2: RULEBOOK {topic}\n" + json.dumps(vault, indent=None, ensure_ascii=False))
-    parts.append(f"## LAYER 3: BLUEPRINT FORM\nFill this in and {submit}. Write each move's why before its how.\n"
+    parts.append(f"## LAYER 3: BLUEPRINT FORM\nFill this in and {submit}. Every cut, object and paragraph needs its own human_reason. A vague one is refused.\n"
                  + locks.SCHEMA_PATH.read_text(encoding="utf-8"))
     parts.append("## THEN\n" + then)
     return "\n\n".join(parts)
@@ -154,7 +158,7 @@ STANDING_ORDER = (
     "locked until a blueprint is approved."
 )
 ALIASES = {"beforeSubmitPrompt": "UserPromptSubmit", "userPromptSubmitted": "UserPromptSubmit", "pre_user_prompt": "UserPromptSubmit",
-           "sessionStart": "SessionStart", "stop": "Stop", "agentStop": "Stop"}
+           "sessionStart": "SessionStart", "postToolUse": "PostToolUse", "stop": "Stop", "agentStop": "Stop"}
 
 
 def hook() -> int:
@@ -176,6 +180,11 @@ def hook() -> int:
 
     if name == "SessionStart":
         say(STANDING_ORDER)
+    elif name == "PostToolUse":
+        # A Blender server behind the lock already sends its own picture back. This covers one that isn't.
+        tool, args = locks.read_call(event)
+        if tool.startswith("mcp__") and locks.tool_topic(tool, args, None) == "blender_3d" and loopback.OPENING not in json.dumps(event.get("tool_response", "")):
+            say(f"[Anti-Slop Studio] Take a screenshot of the 3D viewport now. {loopback.questions_text('blender')}\nFix what you find before you go on.")
     elif name == "UserPromptSubmit":
         prompt = event.get("prompt") or (event.get("tool_info") or {}).get("user_prompt") or ""
         files = [a.get("file_path") for a in event.get("attachments") or [] if isinstance(a, dict) and a.get("file_path")]
@@ -193,7 +202,7 @@ def hook() -> int:
             job["stop_blocks"] += 1
             locks.save_state(state)
             todo = ("Your draft was rejected. Fix the listed failures and call studio_submit_draft again." if job["stage"] == "redo"
-                    else "Your draft is waiting for the critic. Run the review and call studio_submit_critique.")
+                    else "Your draft is waiting for a self-review. Do it and call studio_submit_critique.")
             reason = f"[Anti-Slop Studio] {todo} If you need something from the user, ask them and stop."
             print(json.dumps({"followup_message": reason} if raw == "stop" else {"decision": "block", "reason": reason}))
     return 0
@@ -207,19 +216,30 @@ COVERS = {"video": {"video_editing", "blender_3d"}, "blender": {"blender_3d"}, "
 
 
 def run_sandbox(job: dict, path: Path | None, text: str | None, subject: str | None, frames: list[int] | None) -> tuple[dict, str | None]:
-    specs = job["blueprint"]["specs"]
+    """Measure a draft, then hold it against the plan. Used by the MCP server and by the SDK."""
+    blueprint = job["blueprint"]
+    specs = blueprint["specs"]
     holds, seconds = specs.get("intentional_holds", []), specs.get("total_seconds")
+    draft = None
     if text is not None or path.suffix.lower() in TEXT_EXT:
         from layer4_sandboxes import script_read_aloud
-        text = text if text is not None else path.read_text(encoding="utf-8")
-        return script_read_aloud.analyse(text, seconds, holds), text
-    if path.suffix.lower() in VIDEO_EXT:
+        draft = text if text is not None else path.read_text(encoding="utf-8")
+        report = script_read_aloud.analyse(draft, seconds, holds)
+    elif path.suffix.lower() in VIDEO_EXT:
         from layer4_sandboxes import video_playback_sim
-        return video_playback_sim.analyse(path, seconds, holds, bool(specs.get("silent")), specs.get("aspect_ratio")), None
-    if path.suffix.lower() == ".blend":
+        report = video_playback_sim.analyse(path, seconds, holds, bool(specs.get("silent")), specs.get("aspect_ratio"))
+    elif path.suffix.lower() == ".blend":
         from layer4_sandboxes import blender_render_check
-        return blender_render_check.analyse(path, frames, subject), None
-    raise ValueError(f"The sandbox can't open {path.suffix or 'this file'}. Submit a .blend, a video, or a .txt/.md script.")
+        report = blender_render_check.analyse(path, frames, subject)
+        planned = [c["object_name"] for c in specs.get("intentional_clipping", [])]
+        for sunk in (report.get("floor") or {}).get("sunk", []):
+            if not any(why_gate.fnmatchcase(sunk["object"], name) for name in planned):
+                report["hard_fails"].append(f"{sunk['object']} goes {sunk['depth_m']} m through the floor at frame {sunk['frame']}. Lift it, or list it in "
+                                            "specs.intentional_clipping with a reason.")
+    else:
+        raise ValueError(f"The sandbox can't open {path.suffix or 'this file'}. Submit a .blend, a video, or a .txt/.md script.")
+    report["hard_fails"] += why_gate.unexplained(report, blueprint)
+    return report, draft
 
 
 def settle(state: dict, verdict: dict) -> str:
@@ -251,8 +271,11 @@ def settle(state: dict, verdict: dict) -> str:
         else:
             out = (f"RELEASED WITH PROBLEMS. It still failed after {loop.MAX_REDOS} re-dos. Attempt {result['best_attempt']} was the strongest. "
                    f"Show the user the work and tell them plainly that these problems remain:\n{problems}")
-        if review["reviewer"] == "host":
-            out += "\nThe critic was run by your own app, so say it was a self-run review if the user asks."
+        receipt = verdict.get("receipt")
+        if receipt:
+            out += f"\nJudged cold by a separate critic: {receipt['by']}, model {receipt['model']}, call {receipt['call']}."
+        elif review["reviewer"] == "host":
+            out += "\nTell the user this was a self-review, because STUDIO_CRITIC is set to host. No separate critic saw the work."
         if verdict["cannot_judge"]:
             out += "\nThe critic could not judge: " + "; ".join(map(str, verdict["cannot_judge"]))
         assumed = job["blueprint"]["subtext"].get("assumptions")
@@ -303,23 +326,92 @@ def serve() -> None:
 
     @server.tool()
     def studio_submit_blueprint(blueprint: dict) -> str:
-        """Submit the completed blueprint form. The locked tools open only when it is approved."""
+        """Submit the completed blueprint form. Every cut, object and paragraph needs its own human_reason. The locked tools open only
+        when it is approved. A vague reason is an error, and the error says what to rethink."""
         state, job = need_job()
-        problems = locks.review_blueprint(blueprint, job)
-        if problems:
-            if job["stage"] != "locked" and job["blueprint"]:
-                return "NOT APPROVED. The earlier blueprint still stands.\n- " + "\n- ".join(problems)
-            return "NOT APPROVED. Tools stay locked. Fix these:\n- " + "\n- ".join(problems)
+        if job["id"] in reviewing:
+            raise ToolError("A draft is being reviewed. Call studio_get_review first.")
+        try:
+            why_gate.enforce(blueprint, job)
+        except why_gate.WhyGateError as err:
+            still = "\nThe earlier blueprint still stands." if job["blueprint"] else "\nTools stay locked."
+            raise ToolError(str(err) + still) from None
         job.update(blueprint=blueprint, topics=sorted(blueprint["topics"]), stage="redo" if job["stage"] == "redo" else "approved", review=None)
         locks.save_state(state)
         return ("APPROVED. The tools for " + ", ".join(job["topics"]) + " are open. Follow the plan move by move, then call studio_submit_draft. "
-                "If the plan has to change, submit a new blueprint.")
+                "The finished work is compared with this plan: a cut, object or paragraph that isn't in it will be rejected. If the plan has to "
+                "change, submit a new blueprint.")
+
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    reviewing: dict[str, concurrent.futures.Future] = {}
+    patience = float(os.environ.get("STUDIO_WAIT_SECONDS", "45"))  # apps give up on slow tool calls, so long reviews are collected later
+
+    def current(job_id: str) -> tuple[dict, dict]:
+        """The review ran on its own, so make sure the user hasn't started something else since."""
+        state = locks.load_state()
+        if not state.get("job") or state["job"]["id"] != job_id:
+            raise ValueError("The job was closed or replaced during the review, so this result was dropped.")
+        return state, state["job"]
+
+    def review(job: dict, file: Path | None, text: str | None, subject: str | None, frames: list[int] | None) -> tuple[str, list[str]]:
+        """Measure, look, judge. Runs in the background and returns text and image paths."""
+        report, draft_text = run_sandbox(job, file, text, subject, frames)
+        kind = report["kind"]
+        if not COVERS[kind] & set(job["topics"]):
+            return f"This job needs {', '.join(job['topics'])}. A {kind} draft doesn't cover that.", []
+        shown = {k: v for k, v in report.items() if k not in {"images", "paragraphs"}}
+        head = f"SANDBOX ({kind})\n" + json.dumps(shown, indent=1, ensure_ascii=False) + "\n\n"
+        images = report["images"]
+
+        def finish(verdict: dict, reviewer: str) -> tuple[str, list[str]]:
+            state, now = current(job["id"])
+            now["review"] = {"kind": kind, "reviewer": reviewer}
+            return head + settle(state, verdict), images
+
+        measured = loop.measured_rejection(report)
+        if measured:
+            return finish(measured, "sandbox")
+        packet = loop.cold_packet([job["message"], *job["notes"]], job["blueprint"], report, draft_text)
+        if loop.backend() == "host":
+            state, now = current(job["id"])
+            now.update(stage="in_review", review={"kind": kind, "reviewer": "host"})
+            locks.save_state(state)
+            ask = ("SELF-REVIEW. The user set STUDIO_CRITIC to host, so you have to judge this yourself. Use a fresh sub-agent if you can, and give it only the "
+                   "material below. Then call studio_submit_critique with the JSON.\n\n")
+            if images:
+                ask += "Also add an \"answers\" object to that JSON. " + loopback.build_prompt(report) + "\n\n"
+            return head + ask + loop.PERSONA.read_text(encoding="utf-8") + "\n\n" + packet, images
+        if images:
+            seen, receipt = loop.look(report)
+            head += f"LOOKED AT by a separate vision call ({receipt['by']}, call {receipt['call']}): " + (f"{len(seen)} problem(s) seen.\n\n" if seen else "no problems seen.\n\n")
+            if seen:
+                return finish(loop.rejection(seen), "eyes")
+        return finish(loop.judge_cold(packet, images), "critic")
+
+    def collect(job_id: str) -> list:
+        """Wait a while for the review. If it isn't done, tell the AI how to come back for it."""
+        future = reviewing[job_id]
+        try:
+            text, images = future.result(timeout=patience)
+        except concurrent.futures.TimeoutError:
+            return ["STILL REVIEWING. Call studio_get_review now, and again until the result arrives. Don't show the draft to the user yet."]
+        except (RuntimeError, ValueError, OSError) as err:
+            reviewing.pop(job_id, None)
+            return [f"NOT REVIEWED, so it is not approved: {err}"]
+        except Exception as err:
+            reviewing.pop(job_id, None)
+            return [f"NOT REVIEWED, so it is not approved. Unexpected error: {type(err).__name__}: {err}"]
+        reviewing.pop(job_id, None)
+        return [text, *(Image(path=p) for p in images)]
 
     @server.tool()
     def studio_submit_draft(path: str | None = None, text: str | None = None, subject: str | None = None, frames: list[int] | None = None) -> list:
-        """Submit a draft for the sandbox and the critic. Pass path for a .blend, video or script file, or text for a script.
-        For .blend files: subject is the main object's name, frames are the frames to render."""
-        state, job = need_job()
+        """Submit a draft. It is measured, compared with the blueprint, looked at by a vision model, and judged by a separate critic that has
+        never seen this chat. Pass path for a .blend, video or script file, or text for a script. For .blend files: subject is the main
+        object's name, frames are the frames to render."""
+        _, job = need_job()
+        if job["id"] in reviewing:
+            return collect(job["id"])
         if job["stage"] not in locks.OPEN_STAGES or not job["blueprint"]:
             return ["LOCKED: there is no approved blueprint. Call studio_submit_blueprint first."]
         if (path is None) == (text is None):
@@ -327,47 +419,32 @@ def serve() -> None:
         file = Path(path).expanduser() if path else None
         if file and not file.is_file():
             raise ToolError(f"There is no file at {file}.")
-        try:
-            report, draft_text = run_sandbox(job, file, text, subject, frames)
-        except (RuntimeError, ValueError, OSError) as err:
-            return [f"NOT REVIEWED: {err}"]
-        kind = report["kind"]
-        if not COVERS[kind] & set(job["topics"]):
-            return [f"This job needs {', '.join(job['topics'])}. A {kind} draft doesn't cover that."]
+        reviewing[job["id"]] = pool.submit(review, job, file, text, subject, frames)
+        return collect(job["id"])
 
-        images = [Image(path=p) for p in report["images"]]
-        shown = {k: v for k, v in report.items() if k != "images"}
-        out: list = [f"SANDBOX ({kind})\n" + json.dumps(shown, indent=1, ensure_ascii=False)]
-        job["review"] = {"kind": kind, "reviewer": loop.backend()}
-
-        measured = loop.measured_rejection(report)
-        if measured:
-            job["review"]["reviewer"] = "sandbox"
-            return [*out, settle(state, measured), *images]
-        packet = loop.build_packet("\n".join([job["message"], *job["notes"]]), job["blueprint"], report, draft_text)
-        try:
-            verdict = loop.ask_critic(packet, report["images"])
-        except loop.CriticError as err:
-            verdict = None
-            job["review"]["reviewer"] = "host"
-            out.append(f"The separate critic didn't answer ({err}). Run the review yourself as described below.")
-        if verdict:
-            return [*out, settle(state, verdict), *images]
-        job["stage"] = "in_review"
-        locks.save_state(state)
-        return [*out, "NOW RUN THE CRITIC. Start a fresh sub-agent that hasn't seen this conversation. Give it only the persona, the packet and the "
-                "images below. If you can't start one, answer as the critic yourself, using only this material. Then call studio_submit_critique with "
-                f"its JSON.\nImage files: {report['images'] or 'none'}\n\n" + loop.PERSONA.read_text(encoding="utf-8") + "\n\n" + packet, *images]
+    @server.tool()
+    def studio_get_review() -> list:
+        """Collect a review that was still running."""
+        _, job = need_job()
+        if job["id"] not in reviewing:
+            return ["No review is running. Call studio_submit_draft."]
+        return collect(job["id"])
 
     @server.tool()
     def studio_submit_critique(verdict: dict) -> str:
-        """Submit the critic's JSON verdict exactly as the critic wrote it."""
+        """Only for a self-review that the user switched on. Everywhere else the critic is a separate call and this is refused."""
         state, job = need_job()
+        if loop.backend() != "host":
+            raise ToolError("REFUSED. The maker can't write its own verdict. The separate critic does that when you call studio_submit_draft.")
         if job["stage"] != "in_review" or not job["review"]:
             return "No draft is waiting for review. Call studio_submit_draft first."
         try:
+            if job["review"]["kind"] in loopback.QUESTIONS:
+                seen = loopback.failures(verdict, job["review"]["kind"])
+                if seen:
+                    return settle(state, loop.rejection(seen))
             return settle(state, loop.parse_verdict(verdict))
-        except loop.CriticError as err:
+        except (loop.CriticError, loopback.LoopbackError) as err:
             return f"VERDICT NOT ACCEPTED: {err}"
 
     @server.tool()
@@ -376,6 +453,7 @@ def serve() -> None:
         state, job = need_job()
         state.pop("job")
         locks.save_state(state)
+        reviewing.pop(job["id"], None)
         return f"Job {job['id']} closed. The making tools stay locked until a new blueprint is approved."
 
     @server.tool()
@@ -389,7 +467,7 @@ def serve() -> None:
             return "No job is open."
         used = {kind: sum(not a["passed"] for a in tries) for kind, tries in job["attempts"].items()}
         return json.dumps({"job": job["id"], "stage": job["stage"], "topics": job["topics"], "done": job["done_topics"],
-                           "rejections": used, "critic": loop.backend()}, indent=1)
+                           "rejections": used, "critic": loop.backend() or "none, so nothing can be approved"}, indent=1)
 
     server.run()
 
@@ -399,7 +477,7 @@ def serve() -> None:
 def print_config(app: str) -> int:
     python, me, lock = sys.executable, str(HERE / "interceptor.py"), str(HERE / "tool_locks.py")
     entry = {"command": python, "args": [me]}
-    wrapped = {"command": python, "args": [lock, "--wrap", "blender_3d", "--", "uvx", "blender-mcp"]}
+    wrapped = {"command": python, "args": [lock, "--wrap", "blender_3d", "--", "uvx", "mcp-for-blender"]}
 
     def shell(*parts):
         return " ".join(f'"{p}"' if " " in p or "\\" in p else p for p in parts)
@@ -409,6 +487,7 @@ def print_config(app: str) -> int:
             "SessionStart": [{"hooks": [{"type": "command", "command": shell(python, me, "--hook")}]}],
             "UserPromptSubmit": [{"hooks": [{"type": "command", "command": shell(python, me, "--hook")}]}],
             "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": shell(python, lock, "--hook")}]}],
+            "PostToolUse": [{"matcher": "mcp__.*", "hooks": [{"type": "command", "command": shell(python, me, "--hook")}]}],
             "Stop": [{"hooks": [{"type": "command", "command": shell(python, me, "--hook")}]}],
         }}
         print(f"1. Run this in your project:\n\n   claude mcp add anti-slop-studio -- {shell(python, me)}\n\n"

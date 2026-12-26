@@ -1,7 +1,7 @@
 """Planner, builder and critic around any model.
 
-Agent A plans, Agent B builds, Agent C judges. Each is a separate call that sees only what it needs: the critic never sees
-the builder's reasoning. Use run() for the built-in loop, or graph() for the same three agents as a LangGraph graph.
+Agent A plans, Agent B builds, the eyes look at the result, and Agent C judges. Each is a separate call that sees only what it
+needs. The critic starts cold: it never gets the plan's reasons, the builder's notes or earlier verdicts. Use run() for the built-in loop, or graph() for the same three agents as a LangGraph graph.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from ._engine import ROOT, interceptor, rejection_loop, tool_locks
+from ._engine import ROOT, interceptor, loopback, rejection_loop, why_gate
 
 Ask = Callable[[str, str, list], str]
 MAX_PLANS = 4
@@ -23,10 +23,13 @@ PLANNER = ("You are the planner in a creative studio. You decide what gets made 
 BUILDER = ("You are the builder in a creative studio. A blueprint has been approved. Follow it move by move, obey the rulebook, and use nothing "
            "from the ban-list. Answer with the finished work only: no introduction, no explanation, no closing remarks.")
 OUTPUTS = {
-    "viral_script": "Write the full script as it will be spoken. Put stage directions in [square brackets] on their own lines.",
+    "viral_script": "Write the full script as it will be spoken, with exactly one paragraph for each 'paragraph' move in the blueprint, in that order, and an "
+                    "empty line between paragraphs. Put stage directions in [square brackets] inside the paragraph they belong to.",
     "blender_3d": "Write one complete Blender Python (bpy) script that builds the whole scene from an empty file, with camera, lights, materials and "
-                  "keyframes. Don't save or render, because the studio does that. Answer with the code only.",
-    "video_editing": "Write the full edit as a cut list: for each shot the source, in and out times, the sound, and any text on screen.",
+                  "keyframes. Give every object the object_name it has in the blueprint, and create no other objects. Don't save or render, because the "
+                  "studio does that. Answer with the code only.",
+    "video_editing": "Write the full edit as a cut list: for each shot the source, in and out times, the sound, and any text on screen. "
+                     "Cut only at the seconds of the 'cut' moves in the blueprint.",
 }
 
 
@@ -67,16 +70,18 @@ def _clean(text: str) -> str:
 class Studio:
     """Wrap a model so creative requests go through all five layers.
 
-    ask:        function(system, prompt, image_paths) -> text. Any model works.
+    ask:        function(system, prompt, image_paths) -> text. Any model works. It must not remember earlier calls: send each one as a
+                new conversation, or the critic isn't cold. The ready-made models below do this.
     critic:     the same kind of function for the rival AI. Defaults to ask. A different model judges more independently.
+    eyes:       the same kind of function for looking at pictures of 3D and video work. Needs a model that can see. Defaults to ask.
     render:     function(draft_text, blueprint) -> path of a .blend or video file. Needed for 3D and video work.
     max_redos:  re-dos allowed for each piece of work before it is released with its problems listed.
     on_event:   function(name, details), called as work moves along.
     """
 
-    def __init__(self, ask: Ask, *, critic: Ask | None = None, render: Callable[[str, dict], str] | None = None,
+    def __init__(self, ask: Ask, *, critic: Ask | None = None, eyes: Ask | None = None, render: Callable[[str, dict], str] | None = None,
                  max_redos: int = rejection_loop.MAX_REDOS, on_event: Callable[[str, dict], Any] | None = None):
-        self.ask, self.critic, self.render = ask, critic or ask, render
+        self.ask, self.critic, self.eyes, self.render = ask, critic or ask, eyes or ask, render
         self.max_redos = max_redos
         self.on_event = on_event or (lambda name, details: None)
 
@@ -203,7 +208,11 @@ class Studio:
             except ValueError as err:
                 problems = [f"The answer was not valid JSON: {err}"]
             else:
-                problems = tool_locks.review_blueprint(blueprint, job)
+                try:
+                    why_gate.enforce(blueprint, job)
+                    problems = []
+                except why_gate.WhyGateError as err:
+                    problems = err.problems
                 if not problems:
                     self._need_render(blueprint["topics"])
                     self.on_event("blueprint", {"approved": True, "attempt": attempt})
@@ -214,7 +223,7 @@ class Studio:
     def build(self, state: dict) -> dict:
         """Agent B. Sees the blueprint, the rulebook and the critic's last notes."""
         topic, blueprint = self._topic(state), state["blueprint"]
-        vault = {k: v for k, v in tool_locks.load_vault(topic).items() if k != "banned_patterns"}
+        vault = {k: v for k, v in why_gate.load_vault(topic).items() if k != "banned_patterns"}
         parts = [f"<USER_MESSAGE>\n{state['job']['message']}\n</USER_MESSAGE>", f"<BLUEPRINT>\n{json.dumps(blueprint, ensure_ascii=False)}\n</BLUEPRINT>",
                  f"<RULEBOOK>\n{json.dumps(vault, ensure_ascii=False)}\n</RULEBOOK>"]
         for name, part in state["parts"].items():
@@ -235,16 +244,21 @@ class Studio:
         return {"draft": draft, "drafts": [*state["drafts"], draft]}
 
     def judge(self, state: dict) -> dict:
-        """The sandbox measures first. If it finds nothing, Agent C judges."""
+        """The sandbox measures and compares with the plan. Then the eyes look. Then Agent C judges, cold."""
         topic, draft, job, blueprint = self._topic(state), state["draft"], state["job"], state["blueprint"]
         report = self._measure(topic, draft, job, blueprint)
         verdict = rejection_loop.measured_rejection(report)
+        if verdict is None and report["images"]:
+            seen = self._look(report)
+            self.on_event("look", {"topic": topic, "problems": [f"{f['where']}: {f['evidence']}" for f in seen]})
+            verdict = rejection_loop.rejection(seen) if seen else None
         if verdict is None:
-            packet = rejection_loop.build_packet(job["message"], blueprint, report, draft["text"] if topic == "viral_script" else None)
+            packet = rejection_loop.cold_packet([job["message"]], blueprint, report, draft["text"] if topic == "viral_script" else None)
             verdict = self._verdict(packet, report["images"])
         attempts = [*state["attempts"]]
         outcome = rejection_loop.decide(attempts, verdict, self.max_redos)
-        problems = [f"{f.get('where', '')}: {f['problem']}" + (f" Fix: {f['fix']}" if f.get("fix") else "") for f in verdict["failures"]]
+        problems = [f"{f.get('where', '')}: {f['problem']}" + (f". {f['evidence']}" if f.get("evidence") and f["evidence"] != "measured by the sandbox" else "")
+                    + (f" Fix: {f['fix']}" if f.get("fix") else "") for f in verdict["failures"]]
         self.on_event("verdict", {"topic": topic, "action": outcome["action"], "scores": verdict["scores"], "problems": problems})
         if outcome["action"] == "redo":
             keep = f"\nKeep this: {verdict['strongest_moment']}" if verdict["strongest_moment"] else ""
@@ -305,13 +319,21 @@ class Studio:
         except (ValueError, OSError) as err:
             return {"kind": topic, "hard_fails": [str(err)], "warnings": [], "images": []}
 
+    def _look(self, report: dict) -> list[dict]:
+        prompt, extra = loopback.build_prompt(report), ""
+        for _ in range(3):
+            answer = self._call(self.eyes, loopback.SYSTEM, prompt + extra, report["images"])
+            try:
+                return loopback.failures(answer, report["kind"])
+            except loopback.LoopbackError as err:
+                extra = f"\n\nAnswer all questions. An earlier answer was refused: {err}"
+        raise StudioError("The vision model did not answer the questions in 3 tries. Pass eyes= with a model that can see images.")
+
     def _verdict(self, packet: str, images: list[str]) -> dict:
         persona = (ROOT / "layer5_ruthless_critic" / "director_persona.md").read_text(encoding="utf-8")
-        problem = ""
-        for _ in range(3):
-            raw = self._call(self.critic, persona, packet + problem, images)
+        for _ in range(3):  # each try is the same cold question, never a continued chat
             try:
-                return rejection_loop.parse_verdict(raw)
-            except rejection_loop.CriticError as err:
-                problem = f"\n\nYour last answer could not be used: {err} Answer again with the full JSON."
+                return rejection_loop.parse_verdict(self._call(self.critic, persona, packet, images))
+            except rejection_loop.CriticError:
+                continue
         raise StudioError("The critic did not give a usable verdict in 3 tries.")

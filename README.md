@@ -8,11 +8,34 @@ The AI can't go straight from your message to a render. It passes five layers fi
 |---|---|
 | 1. Psychology | Reads tone and subtext, and lists what the AI must look at or listen to |
 | 2. Veteran vaults | Loads the rulebook for the topic: rules, limits and a ban-list |
-| 3. Blueprint gate | The AI fills in a strict form that gives the reason for every move. Making tools stay locked until it passes |
-| 4. Sandboxes | Renders the scene, watches the edit or times the script, and returns measurements and pictures |
-| 5. Ruthless critic | A rival AI judges the draft. Weak work goes back for up to 5 re-dos |
+| 3. Blueprint gate | The AI gives a `human_reason` for every cut, object and paragraph. Making tools stay locked until it passes |
+| 4. Sandboxes | Renders the scene, watches the edit or times the script, then sends the pictures to a vision model with fixed questions |
+| 5. Ruthless critic | A separate AI with no memory of the work judges it. Weak work goes back for up to 5 re-dos |
 
 If a draft still fails after 5 re-dos, you get it with a plain list of what is wrong. It is never quietly passed.
+
+## The three laws
+
+These are enforced by code in Port 1 and Port 2, not by asking the AI nicely.
+
+**1. The Why-Gate** ([`why_gate.py`](layer3_blueprint_gate/why_gate.py))
+
+- Every video cut, 3D object and script paragraph needs its own `human_reason`: what a person feels or understands there that they would miss without it.
+- A missing, vague or copied reason raises `WhyGateError`. Nothing can be made until it is fixed.
+- The finished work is compared with the plan. A cut, object or paragraph that has no reason is rejected, even if it looks fine.
+
+**2. Eyes and ears** ([`loopback.py`](layer4_sandboxes/loopback.py))
+
+- **Video:** one frame for every second, the first frame after each cut, and a drawing of the sound wave. Videos over two minutes use wider steps, and the report says so.
+- **Blender file:** the shot, a turnaround with a ground-level view, and silhouettes. Objects that sink through the floor are measured and rejected.
+- **Live Blender:** after every change, the lock takes a viewport picture and sends it back to the AI with the questions.
+- A vision model must answer each question with evidence: *Is anything clipping through the floor? Is the screen cluttered? Does any pause feel awkward?* Any "yes" sends the work back.
+
+**3. A critic with zero memory** ([`rejection_loop.py`](layer5_ruthless_critic/rejection_loop.py))
+
+- Every verdict is a new, separate call. The critic gets the request, who is watching, the measurements and the draft.
+- It never gets the `human_reason`s, the plan, the maker's notes, the number of re-dos or earlier verdicts.
+- The maker can't write its own verdict. If no separate critic is set up, nothing can be approved.
 
 ## Three ways to connect it
 
@@ -78,7 +101,7 @@ studio = Studio.claude()      # or Studio.openai("model-name"), or Studio.local(
 print(studio.run("Write a 30-second TikTok script about my landlord").text)
 ```
 
-Agent A plans, Agent B builds, and Agent C judges in a separate call that never sees the builder's reasoning. A creative message goes through the full loop. Anything else gets a normal answer.
+Agent A plans, Agent B builds, the eyes look at the result, and Agent C judges it cold. Each is a separate call. A creative message goes through the full loop. Anything else gets a normal answer.
 
 ```python
 result = studio.run("...")
@@ -90,8 +113,10 @@ result.redos, result.scores, result.assumptions, result.blueprint
 Any model works, because a model is only a function:
 
 ```python
-studio = Studio(my_model, critic=another_model)   # each is f(system, prompt, image_paths) -> text
+studio = Studio(my_model, critic=another_model, eyes=a_vision_model)   # each is f(system, prompt, image_paths) -> text
 ```
+
+Your function must start a new conversation on every call. If it keeps a chat history, the critic isn't cold.
 
 **3D and video** need a real file to look at, so pass a `render` function that turns the draft into a `.blend` or a video. One for Blender is included. It runs code written by the AI on your computer, so use a container if you don't trust that.
 
@@ -119,7 +144,7 @@ const studio = Studio.claude();      // or Studio.openai({ model }), or Studio.l
 console.log((await studio.run("Write a 30-second TikTok script about my landlord")).text);
 ```
 
-**Cost:** one creative message uses at least three model calls, and up to about 16 for a script if every plan and draft is rejected. Lower it with `max_redos` in Python or `maxRedos` in Node. `claude` and `openai` use your own API key.
+**Cost:** one creative message uses at least three model calls, and up to about 16 for a script if every plan and draft is rejected. 3D and video can use about 22, because each draft is also looked at. Lower it with `max_redos` in Python or `maxRedos` in Node. `claude` and `openai` use your own API key.
 
 ## Port 3: web chatbots and skills
 
@@ -131,7 +156,7 @@ console.log((await studio.run("Write a 30-second TikTok script about my landlord
 
 The AI then shows a `<Blueprint>` and a `<Critic_Score>` before the final work. Plain questions get a plain answer.
 
-This port is instructions only. Nothing outside the chat can stop the AI from skipping a step, and the same AI plays the critic. Use Port 1 or 2 when it has to be enforced.
+This port is instructions only. Nothing outside the chat can stop the AI from skipping a step. Unless it can start a sub-agent, the same AI also plays the critic, and it has to label that a self-review. Use Port 1 or 2 when the three laws have to be enforced.
 
 After you change a rulebook, rebuild the zip with `python connection_ports/web_skill/build_skill.py`.
 
@@ -140,18 +165,21 @@ After you change a rulebook, rebuild the zip with `python connection_ports/web_s
 - **ffmpeg**, for checking videos
 - **Blender 4.2 or newer**, for checking 3D. If it isn't found, set `STUDIO_BLENDER` to its full path
 
-## Choose the critic
+## Set up the critic
 
-This is for Port 1. By default your own app runs the critic in a fresh sub-agent. For a separate AI, set these in the MCP server's environment:
+This is for Port 1. The same choice is used for the vision check. The first one that is available is used:
 
-| `STUDIO_CRITIC` | Also needs | Note |
-|---|---|---|
-| `host` (default) | nothing | No extra cost, but not fully independent |
-| `anthropic` | `ANTHROPIC_API_KEY` | `STUDIO_CRITIC_MODEL` is optional |
-| `openai` | `OPENAI_API_KEY`, `STUDIO_CRITIC_MODEL` | `OPENAI_BASE_URL` works for compatible services |
-| `command` | `STUDIO_CRITIC_CMD` | Any program that reads the packet on stdin and prints the JSON |
+| Critic | What it needs |
+|---|---|
+| `anthropic` | `ANTHROPIC_API_KEY`. `STUDIO_CRITIC_MODEL` is optional |
+| `openai` | `OPENAI_API_KEY` and `STUDIO_CRITIC_MODEL`, a model that can see images. `OPENAI_BASE_URL` works for compatible services |
+| `claude` | Claude Code, installed and signed in. Each review is a new process with no tools, settings, history or memory |
 
-`anthropic` and `openai` send your draft to that provider and use your API credit.
+Put the settings in `~/.anti-slop-studio/critic.env`, which the installer creates. That file is read by every app. To see which critic will be used, run `... status`.
+
+Set `STUDIO_CRITIC` to force one. Two more are possible: `command` runs your own program from `STUDIO_CRITIC_CMD`, and `host` lets the app review its own work. `host` breaks law 3, so it is never chosen for you, and the result is labelled as a self-review.
+
+Each review sends the draft to that provider and uses your credit or plan. 3D and video use two calls per draft: one to look, one to judge.
 
 ## Your controls
 
@@ -181,7 +209,10 @@ The rulebooks are plain JSON in `layer2_veteran_vaults/`. Change a rule, a limit
 ## Limits
 
 - Script timing and drop-off points are estimates from the text, in English only. They are not audience data.
-- The critic sees still frames, not motion. Timing and movement come from measurements.
+- The Why-Gate catches empty and copied reasons. A reason can still be specific and wrong, which is the critic's job to notice.
+- The AI sees still frames and a picture of the sound. It doesn't hear anything or see motion. Silence, loudness and movement are measured.
+- Cuts between two very similar shots can go undetected. A planned cut that wasn't found is reported as a warning.
+- Floor clipping is measured against the largest flat, level surface. On uneven ground, only the vision model checks it.
 - Tone signals are found by pattern matching. They are hints for the AI to check.
 
 ## Files
@@ -205,12 +236,14 @@ anti-slop-studio-os/
 │   ├── blender_3d_game.json
 │   └── viral_script_pro.json
 ├── layer3_blueprint_gate/
-│   └── blueprint_schema.json
+│   ├── blueprint_schema.json
+│   └── why_gate.py              # Law 1
 ├── layer4_sandboxes/
+│   ├── loopback.py              # Law 2
 │   ├── blender_render_check.py
 │   ├── video_playback_sim.py
 │   └── script_read_aloud.py
 └── layer5_ruthless_critic/
     ├── director_persona.md
-    └── rejection_loop.py
+    └── rejection_loop.py        # Law 3
 ```

@@ -85,10 +85,13 @@ def syllables(word: str) -> int:
 def strip_directions(text: str) -> list[str]:
     """Return spoken paragraphs only, without stage directions, speaker names or headings."""
     text = text.replace("\u2019", "'").replace("\r", "")
-    text = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", text)
+    text = re.sub(r"\[[^\]]*\]|\([^)]*\)", "\0", text)
     paragraphs, current = [], []
     for line in text.split("\n"):
         line = line.strip()
+        if "\0" in line and not line.strip("\0 .,"):
+            continue  # a stage direction on its own line doesn't start a new paragraph
+        line = line.replace("\0", " ").strip()
         if not line or line.startswith(("#", "---", "```", "INT.", "EXT.")):
             if current:
                 paragraphs.append(" ".join(current))
@@ -136,7 +139,8 @@ def analyse(text: str, target_seconds: float | None = None, holds: list | None =
     hard, warn, lines = [], [], []
     clock = 0.0
 
-    for paragraph in strip_directions(text):
+    paragraphs = strip_directions(text)
+    for paragraph in paragraphs:
         for sentence in split_sentences(paragraph):
             words = re.findall(r"[A-Za-z']+", spoken(sentence))
             count = sum(syllables(w) for w in words)
@@ -153,7 +157,7 @@ def analyse(text: str, target_seconds: float | None = None, holds: list | None =
         clock += 0.25
 
     if not lines:
-        return {"kind": "script", "hard_fails": ["No spoken lines found in the script."], "warnings": [], "lines": [], "seconds": 0}
+        return {"kind": "script", "hard_fails": ["No spoken lines found in the script."], "warnings": [], "lines": [], "seconds": 0, "paragraphs": [], "images": []}
     total = lines[-1]["end"]
 
     def at(line):
@@ -217,7 +221,7 @@ def analyse(text: str, target_seconds: float | None = None, holds: list | None =
 
     return {"kind": "script", "seconds": round(total, 1), "words": sum(line["words"] for line in lines),
             "words_per_minute": round(sum(line["words"] for line in lines) / total * 60) if total else 0,
-            "hard_fails": hard, "warnings": warn, "drop_offs": drop_offs, "lines": lines, "images": []}
+            "hard_fails": hard, "warnings": warn, "drop_offs": drop_offs, "lines": lines, "paragraphs": paragraphs, "images": []}
 
 
 def main() -> int:

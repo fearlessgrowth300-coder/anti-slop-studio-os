@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Layer 4: make the AI watch and listen to its own edit.
 
-Uses ffmpeg to pull frames into one contact sheet and to measure the timing:
-cuts, shot lengths, frozen picture, black frames, silence and loudness.
+Uses ffmpeg to pull one frame for every second, the frames right after each cut,
+and a drawing of the sound wave. Also measures cuts, shot lengths, frozen picture,
+black frames, silence and loudness.
 
     python layer4_sandboxes/video_playback_sim.py draft.mp4 --out /tmp/check
 
@@ -22,7 +23,9 @@ from pathlib import Path
 
 VAULT = Path(__file__).resolve().parent.parent / "layer2_veteran_vaults" / "video_editing_pro.json"
 SCENE_THRESHOLD = 0.3
-MAX_FRAMES = 16
+MAX_CUT_FRAMES = 16
+PER_SHEET = 30       # 6 x 5
+MAX_SECOND_FRAMES = 120
 
 
 class SandboxUnavailable(RuntimeError):
@@ -61,34 +64,50 @@ def is_planned(start: float, end: float, holds: list[dict]) -> bool:
     return any(h["start"] - 0.25 <= start and end <= h["end"] + 0.25 for h in holds)
 
 
-def contact_sheet(path: Path, info: dict, cuts: list[float], out: Path) -> tuple[Path | None, list[float]]:
-    total = info["seconds"]
-    last = max(0.0, total - max(0.1, 2 / (info["fps"] or 25)))
-    wanted = [0.0, 0.5, 1.0, 2.0, 3.0] + [c + 0.05 for c in cuts[:8]]
-    spare = max(3, MAX_FRAMES - len(wanted))
-    wanted += [last * (i + 1) / spare for i in range(spare)]
-    times: list[float] = []
-    for t in sorted(min(t, last) for t in wanted):
-        if not times or t - times[-1] > 0.15:
-            times.append(round(t, 2))
-    times = times[:MAX_FRAMES - 1] + ([round(last, 2)] if len(times) >= MAX_FRAMES else times[MAX_FRAMES - 1:])
+FIT = "scale=240:240:force_original_aspect_ratio=decrease,pad=240:240:(ow-iw)/2:(oh-ih)/2,setsar=1"
 
+
+def every_second(path: Path, info: dict, out: Path) -> tuple[list[Path], float]:
+    """One frame per second in sheets of 30, read left to right. Long videos get wider steps, and the step is reported."""
+    step = float(max(1, -(-int(info["seconds"]) // MAX_SECOND_FRAMES)))
+    for old in out.glob(f"{path.stem}_seconds_*.jpg"):
+        old.unlink()
+    run(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-an", "-vf",
+         f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,{step - 0.001})',{FIT},tile=6x{PER_SHEET // 6}:padding=4:color=white",
+         "-fps_mode", "vfr", "-pix_fmt", "yuvj420p", str(out / f"{path.stem}_seconds_%02d.jpg")])
+    return sorted(out.glob(f"{path.stem}_seconds_*.jpg")), step
+
+
+def cut_frames(path: Path, info: dict, cuts: list[float], out: Path) -> tuple[Path | None, list[float]]:
+    """The first moments, and the first frame after each cut. These are the frames that one-second steps can miss."""
+    last = max(0.0, info["seconds"] - 0.1)
+    times = sorted({round(min(t, last), 2) for t in [0.0, 0.25, 0.5, *(c + 0.04 for c in cuts)]})[:MAX_CUT_FRAMES]
     with tempfile.TemporaryDirectory() as tmp:
         kept = []
         for t in times:
             frame = Path(tmp) / f"{len(kept):03d}.jpg"
-            run(["ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", str(path), "-frames:v", "1",
-                 "-vf", "scale=320:320:force_original_aspect_ratio=decrease,pad=320:320:(ow-iw)/2:(oh-ih)/2,setsar=1",
-                 "-pix_fmt", "yuvj420p", str(frame)])
+            run(["ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", str(path), "-frames:v", "1", "-vf", FIT, "-pix_fmt", "yuvj420p", str(frame)])
             if frame.exists():
                 kept.append(t)
         if not kept:
             return None, []
-        rows = -(-len(kept) // 4)
-        sheet = out / f"{path.stem}_frames.jpg"
+        sheet = out / f"{path.stem}_cuts.jpg"
         run(["ffmpeg", "-v", "error", "-y", "-i", str(Path(tmp) / "%03d.jpg"), "-frames:v", "1",
-             "-vf", f"tile=4x{rows}:padding=6:color=white", str(sheet)])
+             "-vf", f"tile=4x{-(-len(kept) // 4)}:padding=4:color=white", str(sheet)])
         return (sheet if sheet.exists() else None), kept
+
+
+def waveform(path: Path, info: dict, out: Path) -> tuple[Path | None, int]:
+    """Draw the sound wave with a vertical line at a regular number of seconds."""
+    sheet = out / f"{path.stem}_waveform.png"
+    grid = next((g for g in (1, 5, 10, 30, 60) if info["seconds"] / g <= 40), 300)
+    width = 1200
+    spacing = max(2, round(width * grid / max(info["seconds"], 0.1)))
+    run(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-filter_complex",
+         f"color=white:s={width}x260,drawgrid=w={spacing}:h=0:t=1:c=gray@0.6[bg];"
+         f"[0:a]aformat=channel_layouts=mono,showwavespic=s={width}x260:colors=0x1F5FBF:scale=sqrt[w];[bg][w]overlay=format=auto",
+         "-frames:v", "1", str(sheet)])
+    return (sheet if sheet.exists() else None), grid
 
 
 def analyse(path: str | Path, target_seconds: float | None = None, holds: list | None = None,
@@ -166,18 +185,27 @@ def analyse(path: str | Path, target_seconds: float | None = None, holds: list |
         if abs(info["width"] / info["height"] - w / h) > 0.03:
             hard.append(f"Frame is {info['width']}x{info['height']}. The blueprint says {aspect}.")
 
-    sheet, times = contact_sheet(path, info, cuts, out)
+    seconds, step = every_second(path, info, out)
+    cut_sheet, cut_times = cut_frames(path, info, cuts, out)
+    images = [str(p) for p in seconds]
+    guide = [f"{len(seconds)} sheet(s) with one frame every {step:g}s from 0s, 6 per row, 30 per sheet"]
+    if cut_sheet:
+        images.append(str(cut_sheet))
+        guide.append(f"one sheet with the opening and the first frame after each cut, 4 per row, at seconds {cut_times}")
+    if info["has_audio"]:
+        wave, grid = waveform(path, info, out)
+        if wave:
+            images.append(str(wave))
+            guide.append(f"the sound wave from 0s to {total:.1f}s, left to right, with a grey line every {grid}s")
     return {"kind": "video", **info, "cuts": [round(c, 2) for c in cuts], "shot_lengths": shots,
-            "freezes": [(round(a, 2), round(b, 2)) for a, b in freezes], "audio": audio,
-            "hard_fails": hard, "warnings": warn,
-            "images": [str(sheet)] if sheet else [],
-            "image_guide": f"Contact sheet, left to right then down, at seconds: {times}"}
+            "freezes": [(round(a, 2), round(b, 2)) for a, b in freezes], "audio": audio, "frame_every_s": step,
+            "hard_fails": hard, "warnings": warn, "images": images, "image_guide": "; ".join(guide)}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("video")
-    ap.add_argument("--out", help="folder for the contact sheet")
+    ap.add_argument("--out", help="folder for the pictures")
     ap.add_argument("--target-seconds", type=float)
     ap.add_argument("--aspect", help="for example 9:16")
     ap.add_argument("--silent-ok", action="store_true")

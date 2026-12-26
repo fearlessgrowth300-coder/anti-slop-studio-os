@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/fearlessgrowth300-coder/anti-slop-studio-os/blob/main/layer3_blueprint_gate/blueprint_schema.json",
   "title": "Studio Blueprint",
-  "description": "The Freeze Rule. No making until this form passes. Every move states why it exists before it says how it is done.",
+  "description": "The Freeze Rule. No making until this form passes. Every cut, object and paragraph has a human_reason, stated before how it is done.",
   "type": "object",
   "additionalProperties": false,
   "required": ["topics", "intent", "viewer", "subtext", "attention", "specs", "moves", "avoiding", "done_when"],
@@ -70,6 +70,14 @@
         "camera": {"type": "string", "minLength": 15, "description": "Lens, position, and who or what is holding it."},
         "light_sources": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 6}},
         "speaker": {"type": "string", "minLength": 8, "description": "Who is talking and how they talk."},
+        "intentional_clipping": {
+          "description": "Objects that are meant to go into the floor, such as a buried rock.",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["object_name", "why"],
+            "properties": {"object_name": {"type": "string", "minLength": 3}, "why": {"type": "string", "minLength": 15}}
+          }
+        },
         "intentional_holds": {
           "description": "Freezes, silences or black frames you want. The sandbox ignores problems inside these ranges.",
           "type": "array",
@@ -81,20 +89,27 @@
       }
     },
     "moves": {
-      "description": "Every creative decision, in order. A move is a cut, camera change, pose, light, sound or line.",
+      "description": "Every creative decision, in order. One move for every cut, every 3D object and every script paragraph, plus any camera, light, sound or pose choice that matters. The finished work is compared with this list.",
       "type": "array", "minItems": 3,
       "items": {
         "type": "object", "additionalProperties": false,
-        "required": ["at_seconds", "what", "why", "viewer_effect", "rule_refs", "rejected", "how"],
+        "required": ["kind", "at_seconds", "what", "human_reason", "viewer_effect", "rule_refs", "rejected", "how"],
         "properties": {
-          "at_seconds": {"type": "number", "minimum": 0, "description": "Use 0 for things that apply throughout."},
+          "kind": {"enum": ["cut", "object", "paragraph", "camera", "light", "sound", "text", "pose", "effect"]},
+          "at_seconds": {"type": "number", "minimum": 0, "description": "For a cut, the exact second it happens. Use 0 for things that apply throughout."},
+          "object_name": {"type": "string", "minLength": 1, "description": "For kind object: its exact name in Blender, or its parent, its collection, or a group such as 'Rock*'."},
+          "paragraph": {"type": "integer", "minimum": 1, "description": "For kind paragraph: its number in the script, counting from 1."},
           "what": {"type": "string", "minLength": 8},
-          "why": {"type": "string", "minLength": 30, "description": "The reason this exists. Not how it looks and not how it is done."},
+          "human_reason": {"type": "string", "minLength": 40, "description": "Why a person needs this. Say what they feel or understand here that they would miss without it. Not how it looks and not how it is done."},
           "viewer_effect": {"type": "string", "minLength": 12, "description": "What the viewer feels or wonders because of it."},
           "rule_refs": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^(VE|BL|VS)-[A-Z]?\\d{1,2}$"}},
           "rejected": {"type": "string", "minLength": 12, "description": "The obvious choice you turned down, and why."},
           "how": {"type": "string", "minLength": 12, "description": "Written last."}
-        }
+        },
+        "allOf": [
+          {"if": {"properties": {"kind": {"const": "object"}}, "required": ["kind"]}, "then": {"required": ["object_name"]}},
+          {"if": {"properties": {"kind": {"const": "paragraph"}}, "required": ["kind"]}, "then": {"required": ["paragraph"]}}
+        ]
       }
     },
     "avoiding": {
@@ -135,7 +150,20 @@
   },
   "x-gate": {
     "min_rules_cited_per_topic": 3,
-    "why_how_overlap_max": 0.6,
+    "reason_how_overlap_max": 0.6,
+    "reason_copy_max": 0.85,
+    "min_solid_words": 6,
+    "cut_tolerance_s": 0.5,
+    "empty_words": [
+      "the", "and", "for", "with", "that", "this", "from", "into", "because", "makes", "make", "making", "adds", "add", "gives", "give", "very", "really",
+      "more", "most", "will", "can", "are", "was", "has", "have", "not", "but", "its", "it's", "their", "they", "them", "you", "your", "our", "what", "when",
+      "also", "just", "some", "any", "all", "one", "here", "there", "like", "than", "then", "so", "helps", "help", "need", "needs", "wants", "want",
+      "cool", "nice", "good", "great", "better", "best", "amazing", "awesome", "epic", "engaging", "engage", "engaged", "engagement", "dynamic", "smooth",
+      "professional", "cinematic", "aesthetic", "vibe", "vibes", "visual", "visually", "visuals", "interesting", "interest", "attention", "quality", "modern",
+      "clean", "appealing", "beautiful", "stunning", "powerful", "impactful", "impact", "effective", "enhance", "enhances", "improve", "improves", "overall",
+      "look", "looks", "looking", "feel", "feels", "feeling", "emotion", "emotional", "emotions", "energy", "mood", "style", "flow", "experience",
+      "video", "scene", "shot", "script", "content", "story", "viewer", "viewers", "audience", "people", "person", "human", "everyone", "important"
+    ],
     "empty_reasons": [
       "looks cool", "look cool", "looks good", "look good", "looks nice", "more engaging", "to engage", "makes it pop",
       "make it pop", "eye-catching", "eye catching", "visually appealing", "visually stunning", "looks professional",

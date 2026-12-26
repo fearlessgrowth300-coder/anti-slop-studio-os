@@ -1,6 +1,6 @@
 {
   "name": "anti-slop-os",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Makes AI plan, check and defend video edits, Blender scenes and spoken scripts before you see them.",
   "type": "module",
   "bin": { "anti-slop-os": "connection_ports/mcp_installer/cli.mjs" },

@@ -35,9 +35,9 @@ class SandboxUnavailable(RuntimeError):
 
 # ---------------------------------------------------------------- outside Blender
 
-def find_blender() -> list[str] | None:
-    """Return the command that runs this file with bpy available."""
-    me = str(Path(__file__).resolve())
+def find_blender(script: str | Path = __file__) -> list[str] | None:
+    """Return the command that runs a script with bpy available."""
+    me = str(Path(script).resolve())
     candidates = [os.environ.get("STUDIO_BLENDER"), shutil.which("blender"),
                   "/Applications/Blender.app/Contents/MacOS/Blender",
                   *sorted(glob.glob(r"C:\Program Files\Blender Foundation\Blender *\blender.exe"), reverse=True)]

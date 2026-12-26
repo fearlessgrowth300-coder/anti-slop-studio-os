@@ -1,0 +1,17 @@
+{
+  "name": "anti-slop-os",
+  "version": "1.0.0",
+  "description": "Makes AI plan, check and defend video edits, Blender scenes and spoken scripts before you see them.",
+  "type": "module",
+  "bin": { "anti-slop-os": "connection_ports/mcp_installer/cli.mjs" },
+  "exports": { ".": { "types": "./connection_ports/sdk/node/index.d.ts", "default": "./connection_ports/sdk/node/index.mjs" } },
+  "files": [
+    "connection_ports/mcp_installer/", "connection_ports/sdk/node/", "connection_ports/sdk/python/anti_slop_os/*.py",
+    "mcp-server/*.py", "layer1_psychology/", "layer2_veteran_vaults/", "layer3_blueprint_gate/", "layer4_sandboxes/", "layer5_ruthless_critic/",
+    "SKILL.md", "state_machine.json", "requirements.txt", "!**/__pycache__"
+  ],
+  "engines": { "node": ">=18" },
+  "repository": { "type": "git", "url": "git+https://github.com/fearlessgrowth300-coder/anti-slop-studio-os.git" },
+  "homepage": "https://github.com/fearlessgrowth300-coder/anti-slop-studio-os#readme",
+  "keywords": ["mcp", "blender", "video", "script", "ai", "agents"]
+}

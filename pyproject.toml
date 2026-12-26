@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "anti-slop-os"
+version = "1.0.0"
+description = "Makes AI plan, check and defend video edits, Blender scenes and spoken scripts before you see them."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["jsonschema>=4.20,<5"]
+
+[project.optional-dependencies]
+langgraph = ["langgraph>=1,<2"]
+mcp = ["mcp>=2,<3"]
+
+[project.urls]
+Homepage = "https://github.com/fearlessgrowth300-coder/anti-slop-studio-os"
+
+[tool.hatch.build.targets.wheel]
+packages = ["connection_ports/sdk/python/anti_slop_os"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"mcp-server" = "anti_slop_os/_studio/mcp-server"
+"layer1_psychology" = "anti_slop_os/_studio/layer1_psychology"
+"layer2_veteran_vaults" = "anti_slop_os/_studio/layer2_veteran_vaults"
+"layer3_blueprint_gate" = "anti_slop_os/_studio/layer3_blueprint_gate"
+"layer4_sandboxes" = "anti_slop_os/_studio/layer4_sandboxes"
+"layer5_ruthless_critic" = "anti_slop_os/_studio/layer5_ruthless_critic"

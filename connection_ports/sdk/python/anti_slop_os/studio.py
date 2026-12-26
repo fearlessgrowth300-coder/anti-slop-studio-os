@@ -1,0 +1,317 @@
+"""Planner, builder and critic around any model.
+
+Agent A plans, Agent B builds, Agent C judges. Each is a separate call that sees only what it needs: the critic never sees
+the builder's reasoning. Use run() for the built-in loop, or graph() for the same three agents as a LangGraph graph.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from ._engine import ROOT, interceptor, rejection_loop, tool_locks
+
+Ask = Callable[[str, str, list], str]
+MAX_PLANS = 4
+ORDER = ("viral_script", "blender_3d", "video_editing")
+
+PLANNER = ("You are the planner in a creative studio. You decide what gets made and why. You never make it yourself. "
+           "Answer with one JSON object that fits the blueprint form, and nothing else.")
+BUILDER = ("You are the builder in a creative studio. A blueprint has been approved. Follow it move by move, obey the rulebook, and use nothing "
+           "from the ban-list. Answer with the finished work only: no introduction, no explanation, no closing remarks.")
+OUTPUTS = {
+    "viral_script": "Write the full script as it will be spoken. Put stage directions in [square brackets] on their own lines.",
+    "blender_3d": "Write one complete Blender Python (bpy) script that builds the whole scene from an empty file, with camera, lights, materials and "
+                  "keyframes. Don't save or render, because the studio does that. Answer with the code only.",
+    "video_editing": "Write the full edit as a cut list: for each shot the source, in and out times, the sound, and any text on screen.",
+}
+
+
+class StudioError(RuntimeError):
+    """The studio could not finish. The message says which step stopped it."""
+
+
+@dataclass
+class Result:
+    text: str                                       # the final answer, script, code or cut list
+    passed: bool = True                             # False: still flawed after every re-do, see problems
+    used_studio: bool = False                       # False: an ordinary message that got an ordinary answer
+    path: str | None = None                         # the rendered file, when there is one
+    problems: list[str] = field(default_factory=list)
+    redos: int = 0
+    scores: dict[str, float] = field(default_factory=dict)
+    assumptions: list[str] = field(default_factory=list)
+    blueprint: dict | None = None
+    parts: dict[str, "Result"] = field(default_factory=dict)   # one entry per topic, when a job has several
+
+
+def _json_from(text: str) -> dict:
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        raise ValueError("no JSON object was found")
+    data = json.loads(text[start:end + 1])
+    if not isinstance(data, dict):
+        raise ValueError("the JSON is not an object")
+    return data
+
+
+def _clean(text: str) -> str:
+    """Take the work out of a code fence, if the model added one."""
+    whole = re.fullmatch(r"\s*```[\w-]*\n(.*?)\n?```\s*", text, re.S)
+    return (whole.group(1) if whole else text).strip()
+
+
+class Studio:
+    """Wrap a model so creative requests go through all five layers.
+
+    ask:        function(system, prompt, image_paths) -> text. Any model works.
+    critic:     the same kind of function for the rival AI. Defaults to ask. A different model judges more independently.
+    render:     function(draft_text, blueprint) -> path of a .blend or video file. Needed for 3D and video work.
+    max_redos:  re-dos allowed for each piece of work before it is released with its problems listed.
+    on_event:   function(name, details), called as work moves along.
+    """
+
+    def __init__(self, ask: Ask, *, critic: Ask | None = None, render: Callable[[str, dict], str] | None = None,
+                 max_redos: int = rejection_loop.MAX_REDOS, on_event: Callable[[str, dict], Any] | None = None):
+        self.ask, self.critic, self.render = ask, critic or ask, render
+        self.max_redos = max_redos
+        self.on_event = on_event or (lambda name, details: None)
+
+    # ------------------------------------------------------------ ready-made models
+
+    @classmethod
+    def claude(cls, model: str = "claude-opus-5-6", *, critic_model: str | None = None, api_key: str | None = None, **options) -> "Studio":
+        key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+        if not key:
+            raise StudioError("Set ANTHROPIC_API_KEY, or pass api_key.")
+        return cls._from_call(rejection_loop.call_anthropic, model, critic_model, key, options)
+
+    @classmethod
+    def openai(cls, model: str, *, critic_model: str | None = None, api_key: str | None = None,
+               base_url: str = "https://api.openai.com/v1", **options) -> "Studio":
+        key = api_key or os.environ.get("OPENAI_API_KEY")
+        if not key:
+            raise StudioError("Set OPENAI_API_KEY, or pass api_key.")
+        return cls._from_call(rejection_loop.call_openai, model, critic_model, key, options, base_url)
+
+    @classmethod
+    def local(cls, model: str, *, critic_model: str | None = None, base_url: str = "http://localhost:11434/v1", **options) -> "Studio":
+        """Ollama by default. LM Studio, llama.cpp and vLLM work with their own base_url."""
+        return cls._from_call(rejection_loop.call_openai, model, critic_model, "local", options, base_url)
+
+    @classmethod
+    def _from_call(cls, call, model, critic_model, key, options, *base) -> "Studio":
+        def using(name):
+            return lambda system, prompt, images: call(system, prompt, images, name, key, *base)
+        options.setdefault("critic", using(critic_model or model))
+        return cls(using(model), **options)
+
+    # ------------------------------------------------------------------- the loop
+
+    def run(self, message: str, *, media: list[str] | None = None, topics: list[str] | None = None) -> Result:
+        """Answer one message. topics forces a rulebook when detection would miss it."""
+        state = self.open(message, media, topics)
+        if state is None:
+            return Result(text=self._call(self.ask, "", message, media or []))
+        state.update(self.plan(state))
+        while True:
+            state.update(self.build(state))
+            state.update(self.judge(state))
+            if self.next_step(state) == "done":
+                return self.result(state)
+
+    def graph(self):
+        """The same agents as a compiled LangGraph graph. Call graph.invoke({"message": "..."}) and read ["result"]."""
+        try:
+            from langgraph.graph import END, START, StateGraph
+        except ImportError:
+            raise StudioError("LangGraph is not installed. Run: pip install langgraph") from None
+        from typing import TypedDict
+
+        class Flow(TypedDict, total=False):
+            message: str
+            media: list
+            topics: list
+            job: dict
+            blueprint: dict
+            index: int
+            drafts: list
+            attempts: list
+            feedback: str
+            draft: dict
+            parts: dict
+            result: Any
+
+        def read(state):
+            opened = self.open(state["message"], state.get("media"), state.get("topics"))
+            if opened is None:
+                return {"result": Result(text=self._call(self.ask, "", state["message"], state.get("media") or []))}
+            return opened
+
+        flow = StateGraph(Flow)
+        flow.add_node("read", read)
+        flow.add_node("planner", self.plan)
+        flow.add_node("builder", self.build)
+        flow.add_node("critic", self.judge)
+        flow.add_node("finish", lambda state: {"result": self.result(state)})
+        flow.add_edge(START, "read")
+        flow.add_conditional_edges("read", lambda s: "answered" if s.get("result") else "plan", {"answered": END, "plan": "planner"})
+        flow.add_edge("planner", "builder")
+        flow.add_edge("builder", "critic")
+        flow.add_conditional_edges("critic", self.next_step, {"build": "builder", "done": "finish"})
+        flow.add_edge("finish", END)
+        # Three pieces of work, each with every re-do, is the longest honest run.
+        return flow.compile().with_config(recursion_limit=len(ORDER) * 2 * (self.max_redos + 1) + 10)
+
+    # ------------------------------------------------------------- steps, as state updates
+
+    def open(self, message: str, media: list[str] | None, topics: list[str] | None) -> dict | None:
+        unknown = set(topics or []) - set(ORDER)
+        if unknown:
+            raise StudioError(f"Unknown topics: {', '.join(sorted(unknown))}. Use {', '.join(ORDER)}.")
+        found = topics or interceptor.find_topics(message)
+        if not found:
+            return None
+        media = [str(m) for m in media or []]
+        for file in media:
+            if not Path(file).is_file():
+                raise StudioError(f"There is no file at {file}.")
+        self._need_render(found)
+        job = interceptor.new_job(message, media, list(found))
+        self.on_event("job", {"topics": job["topics"]})
+        return {"job": job, "index": 0, "drafts": [], "attempts": [], "feedback": "", "parts": {}}
+
+    def plan(self, state: dict) -> dict:
+        """Agent A. Its blueprint has to pass the same gate as in the MCP server."""
+        job = state["job"]
+        prompt = interceptor.full_brief(job, submit="answer with it as one JSON object",
+                                        then="Your blueprint is checked automatically. List anything you had to guess in subtext.assumptions.")
+        prompt += f"\n\n<USER_MESSAGE>\n{job['message']}\n</USER_MESSAGE>"
+        images = [m for m in job["media"] if interceptor.media_kind(m) == "image" and Path(m).suffix.lower() in {".png", ".jpg", ".jpeg"}]
+        problems: list[str] = []
+        last = ""
+        for attempt in range(1, MAX_PLANS + 1):
+            ask = prompt
+            if problems:
+                ask += f"\n\n<YOUR_LAST_BLUEPRINT>\n{last}\n</YOUR_LAST_BLUEPRINT>\nIt was not approved. Fix these and answer with the whole blueprint:\n- " + "\n- ".join(problems)
+            last = self._call(self.ask, PLANNER, ask, images)
+            try:
+                blueprint = _json_from(last)
+            except ValueError as err:
+                problems = [f"The answer was not valid JSON: {err}"]
+            else:
+                problems = tool_locks.review_blueprint(blueprint, job)
+                if not problems:
+                    self._need_render(blueprint["topics"])
+                    self.on_event("blueprint", {"approved": True, "attempt": attempt})
+                    return {"blueprint": blueprint}
+            self.on_event("blueprint", {"approved": False, "attempt": attempt, "problems": problems})
+        raise StudioError(f"The planner could not write an acceptable blueprint in {MAX_PLANS} tries. Last problems:\n- " + "\n- ".join(problems))
+
+    def build(self, state: dict) -> dict:
+        """Agent B. Sees the blueprint, the rulebook and the critic's last notes."""
+        topic, blueprint = self._topic(state), state["blueprint"]
+        vault = {k: v for k, v in tool_locks.load_vault(topic).items() if k != "banned_patterns"}
+        parts = [f"<USER_MESSAGE>\n{state['job']['message']}\n</USER_MESSAGE>", f"<BLUEPRINT>\n{json.dumps(blueprint, ensure_ascii=False)}\n</BLUEPRINT>",
+                 f"<RULEBOOK>\n{json.dumps(vault, ensure_ascii=False)}\n</RULEBOOK>"]
+        for name, part in state["parts"].items():
+            parts.append(f"<FINISHED topic=\"{name}\">\n{part.text}\n</FINISHED>")
+        if state["feedback"]:
+            parts.append(f"<YOUR_LAST_DRAFT>\n{state['drafts'][-1]['text']}\n</YOUR_LAST_DRAFT>\n<REJECTED_BECAUSE>\n{state['feedback']}\n</REJECTED_BECAUSE>\n"
+                         "Fix the cause of each problem, keep what worked, and answer with the whole new version.")
+        parts.append(OUTPUTS[topic])
+        draft = {"text": _clean(self._call(self.ask, BUILDER, "\n\n".join(parts), [])), "path": None, "error": None}
+        if topic != "viral_script":
+            try:
+                draft["path"] = str(self.render(draft["text"], blueprint))
+            except StudioError:
+                raise
+            except Exception as err:  # a crash in the made thing is a reason to redo it
+                draft["error"] = f"It could not be rendered: {str(err)[-1500:]}"
+        self.on_event("draft", {"topic": topic, "number": len(state["drafts"]) + 1, "path": draft["path"]})
+        return {"draft": draft, "drafts": [*state["drafts"], draft]}
+
+    def judge(self, state: dict) -> dict:
+        """The sandbox measures first. If it finds nothing, Agent C judges."""
+        topic, draft, job, blueprint = self._topic(state), state["draft"], state["job"], state["blueprint"]
+        report = self._measure(topic, draft, job, blueprint)
+        verdict = rejection_loop.measured_rejection(report)
+        if verdict is None:
+            packet = rejection_loop.build_packet(job["message"], blueprint, report, draft["text"] if topic == "viral_script" else None)
+            verdict = self._verdict(packet, report["images"])
+        attempts = [*state["attempts"]]
+        outcome = rejection_loop.decide(attempts, verdict, self.max_redos)
+        problems = [f"{f.get('where', '')}: {f['problem']}" + (f" Fix: {f['fix']}" if f.get("fix") else "") for f in verdict["failures"]]
+        self.on_event("verdict", {"topic": topic, "action": outcome["action"], "scores": verdict["scores"], "problems": problems})
+        if outcome["action"] == "redo":
+            keep = f"\nKeep this: {verdict['strongest_moment']}" if verdict["strongest_moment"] else ""
+            return {"attempts": attempts, "feedback": "\n".join(problems) + keep}
+
+        best = outcome.get("best_attempt", len(attempts)) - 1
+        chosen, judged = state["drafts"][best], attempts[best]
+        part = Result(text=chosen["text"], path=chosen["path"], passed=outcome["action"] == "pass", used_studio=True, redos=outcome["redo"],
+                      scores=judged["scores"], problems=[f"{f.get('where', '')}: {f['problem']}" for f in judged["failures"]], blueprint=blueprint)
+        return {"parts": {**state["parts"], topic: part}, "index": state["index"] + 1, "drafts": [], "attempts": [], "feedback": ""}
+
+    def next_step(self, state: dict) -> str:
+        return "build" if state["index"] < len(self._topics(state)) else "done"
+
+    def result(self, state: dict) -> Result:
+        parts = state["parts"]
+        last = list(parts.values())[-1]
+        whole = Result(text=last.text if len(parts) == 1 else "\n\n".join(f"## {name}\n\n{part.text}" for name, part in parts.items()),
+                       path=next((p.path for p in reversed(list(parts.values())) if p.path), None), passed=all(p.passed for p in parts.values()),
+                       used_studio=True, problems=[x for p in parts.values() for x in p.problems], redos=sum(p.redos for p in parts.values()),
+                       scores=last.scores, assumptions=state["blueprint"]["subtext"].get("assumptions", []), blueprint=state["blueprint"],
+                       parts=parts if len(parts) > 1 else {})
+        self.on_event("done", {"passed": whole.passed, "redos": whole.redos})
+        return whole
+
+    # ------------------------------------------------------------------ helpers
+
+    @staticmethod
+    def _topics(state: dict) -> list[str]:
+        return [t for t in ORDER if t in state["blueprint"]["topics"]]
+
+    def _topic(self, state: dict) -> str:
+        return self._topics(state)[state["index"]]
+
+    def _need_render(self, topics) -> None:
+        if self.render is None and set(topics) - {"viral_script"}:
+            raise StudioError("This message needs 3D or video work, so the studio has to see a real file. Pass render=, a function that turns the "
+                              "draft into a .blend or video file. For Blender you can use anti_slop_os.render_in_blender.")
+
+    @staticmethod
+    def _call(ask: Ask, system: str, prompt: str, images: list) -> str:
+        try:
+            answer = ask(system, prompt, images)
+        except rejection_loop.CriticError as err:
+            raise StudioError(str(err)) from None
+        if not isinstance(answer, str) or not answer.strip():
+            raise StudioError("The model returned an empty answer.")
+        return answer
+
+    def _measure(self, topic: str, draft: dict, job: dict, blueprint: dict) -> dict:
+        if draft["error"]:
+            return {"kind": topic, "hard_fails": [draft["error"]], "warnings": [], "images": []}
+        path = Path(draft["path"]) if draft["path"] else None
+        try:
+            return interceptor.run_sandbox({**job, "blueprint": blueprint}, path, None if path else draft["text"], None, None)[0]
+        except RuntimeError as err:  # ffmpeg or Blender is missing, so nothing can be verified
+            raise StudioError(str(err)) from None
+        except (ValueError, OSError) as err:
+            return {"kind": topic, "hard_fails": [str(err)], "warnings": [], "images": []}
+
+    def _verdict(self, packet: str, images: list[str]) -> dict:
+        persona = (ROOT / "layer5_ruthless_critic" / "director_persona.md").read_text(encoding="utf-8")
+        problem = ""
+        for _ in range(3):
+            raw = self._call(self.critic, persona, packet + problem, images)
+            try:
+                return rejection_loop.parse_verdict(raw)
+            except rejection_loop.CriticError as err:
+                problem = f"\n\nYour last answer could not be used: {err} Answer again with the full JSON."
+        raise StudioError("The critic did not give a usable verdict in 3 tries.")

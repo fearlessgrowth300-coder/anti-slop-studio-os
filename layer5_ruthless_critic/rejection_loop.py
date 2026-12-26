@@ -60,9 +60,9 @@ def _post(url: str, headers: dict, body: dict) -> dict:
         with urllib.request.urlopen(request, timeout=300) as response:
             return json.load(response)
     except urllib.error.HTTPError as err:
-        raise CriticError(f"The critic API answered {err.code}: {err.read().decode(errors='replace')[:300]}") from None
+        raise CriticError(f"The model API answered {err.code}: {err.read().decode(errors='replace')[:300]}") from None
     except (urllib.error.URLError, TimeoutError, ValueError) as err:
-        raise CriticError(f"Could not reach the critic API: {err}") from None
+        raise CriticError(f"Could not reach the model API: {err}") from None
 
 
 def _images(paths: list[str]) -> list[tuple[str, str]]:
@@ -76,27 +76,39 @@ def _need(name: str) -> str:
     return value
 
 
-def _ask_anthropic(packet: str, images: list[str]) -> str:
+def call_anthropic(system: str, prompt: str, images: list[str], model: str, key: str, base: str = "https://api.anthropic.com") -> str:
     content = [{"type": "image", "source": {"type": "base64", "media_type": kind, "data": data}} for kind, data in _images(images)]
-    answer = _post("https://api.anthropic.com/v1/messages",
-                   {"x-api-key": _need("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01"},
-                   {"model": os.environ.get("STUDIO_CRITIC_MODEL", "claude-opus-5-6"), "max_tokens": 8000,
-                    "system": PERSONA.read_text(encoding="utf-8"),
-                    "messages": [{"role": "user", "content": content + [{"type": "text", "text": packet}]}]})
+    body = {"model": model, "max_tokens": 16000, "messages": [{"role": "user", "content": content + [{"type": "text", "text": prompt}]}]}
+    if system:
+        body["system"] = system
+    answer = _post(f"{base}/v1/messages", {"x-api-key": key, "anthropic-version": "2023-06-01"}, body)
+    if answer.get("stop_reason") == "max_tokens":
+        raise CriticError("The model's answer was cut off because it was too long.")
     return "".join(block.get("text", "") for block in answer.get("content", []))
 
 
-def _ask_openai(packet: str, images: list[str]) -> str:
-    content = [{"type": "text", "text": packet}]
-    content += [{"type": "image_url", "image_url": {"url": f"data:{kind};base64,{data}"}} for kind, data in _images(images)]
-    base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    answer = _post(f"{base}/chat/completions", {"authorization": f"Bearer {_need('OPENAI_API_KEY')}"},
-                   {"model": _need("STUDIO_CRITIC_MODEL"),
-                    "messages": [{"role": "system", "content": PERSONA.read_text(encoding="utf-8")}, {"role": "user", "content": content}]})
+def call_openai(system: str, prompt: str, images: list[str], model: str, key: str, base: str = "https://api.openai.com/v1") -> str:
+    """Works with OpenAI and with anything that copies its chat API, such as Ollama, LM Studio, vLLM or OpenRouter."""
+    content: str | list = prompt
+    if images:
+        content = [{"type": "text", "text": prompt}]
+        content += [{"type": "image_url", "image_url": {"url": f"data:{kind};base64,{data}"}} for kind, data in _images(images)]
+    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": content}]
+    answer = _post(f"{base.rstrip('/')}/chat/completions", {"authorization": f"Bearer {key}"}, {"model": model, "messages": messages})
     try:
         return answer["choices"][0]["message"]["content"] or ""
-    except (KeyError, IndexError):
-        raise CriticError("The critic API returned no answer.") from None
+    except (KeyError, IndexError, TypeError):
+        raise CriticError("The model API returned no answer.") from None
+
+
+def _ask_anthropic(packet: str, images: list[str]) -> str:
+    return call_anthropic(PERSONA.read_text(encoding="utf-8"), packet, images,
+                          os.environ.get("STUDIO_CRITIC_MODEL", "claude-opus-5-6"), _need("ANTHROPIC_API_KEY"))
+
+
+def _ask_openai(packet: str, images: list[str]) -> str:
+    return call_openai(PERSONA.read_text(encoding="utf-8"), packet, images, _need("STUDIO_CRITIC_MODEL"), _need("OPENAI_API_KEY"),
+                       os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"))
 
 
 def _ask_command(packet: str, images: list[str]) -> str:
@@ -161,13 +173,13 @@ def measured_rejection(report: dict) -> dict | None:
                          for p in report["hard_fails"]]}
 
 
-def decide(attempts: list[dict], verdict: dict) -> dict:
+def decide(attempts: list[dict], verdict: dict, max_redos: int = MAX_REDOS) -> dict:
     """Record the attempt and choose what happens next: pass, redo or release."""
     attempts.append(verdict)
     rejections = sum(not a["passed"] for a in attempts)
     if verdict["passed"]:
         return {"action": "pass", "redo": rejections}
-    if rejections > MAX_REDOS:
+    if rejections > max_redos:
         best = min(range(len(attempts)), key=lambda i: (len(attempts[i]["failures"]), -sum(attempts[i]["scores"].values())))
-        return {"action": "release", "redo": MAX_REDOS, "best_attempt": best + 1}
-    return {"action": "redo", "redo": rejections, "left": MAX_REDOS - rejections}
+        return {"action": "release", "redo": max_redos, "best_attempt": best + 1}
+    return {"action": "redo", "redo": rejections, "left": max_redos - rejections}

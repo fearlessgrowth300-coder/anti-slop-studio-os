@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Anti-Slop Studio OS: the front door.
 
-Run with no arguments, this is an MCP server (stdio). With --hook it is a Claude
-Code hook that sees every user message before the AI does. Both share one job:
+Run with no arguments, this is an MCP server (stdio). With --hook it sees every
+user message before the AI does, in apps that have hooks (Claude Code, Cursor,
+Devin Desktop, VS Code). Both share one job:
 
     1 subtext  ->  2 rulebooks  ->  3 blueprint  ->  4 sandbox  ->  5 critic
 
     python mcp-server/interceptor.py                          start the MCP server
-    python mcp-server/interceptor.py --hook                   Claude Code hook (reads stdin)
+    python mcp-server/interceptor.py --hook                   message hook (reads stdin)
     python mcp-server/interceptor.py --print-config claude-code
                                                               ready-to-paste setup, also for
                                                               claude-desktop, cursor, openai-agents
@@ -61,6 +62,11 @@ def find_topics(message: str) -> list[str]:
     return sorted(set(topics))
 
 
+def new_job(message: str, media: list[str], topics: list[str]) -> dict:
+    return {"id": uuid.uuid4().hex[:8], "created": time.time(), "message": message, "notes": [], "media": media, "topics": sorted(topics),
+            "stage": "locked", "blueprint": None, "attempts": {}, "done_topics": [], "review": None, "stop_blocks": 0}
+
+
 def intercept(message: str, media: list[str] | None = None, force_topics: list[str] | None = None) -> tuple[dict | None, bool]:
     """Open or continue a job for this message. Returns (job, is_new)."""
     state = locks.load_state()
@@ -93,8 +99,7 @@ def intercept(message: str, media: list[str] | None = None, force_topics: list[s
         locks.save_state(state)
         return job, False
 
-    job = {"id": uuid.uuid4().hex[:8], "created": time.time(), "message": message, "notes": [], "media": media, "topics": topics,
-           "stage": "locked", "blueprint": None, "attempts": {}, "done_topics": [], "review": None, "stop_blocks": 0}
+    job = new_job(message, media, topics)
     state["job"] = job
     locks.save_state(state)
     return job, True
@@ -102,8 +107,12 @@ def intercept(message: str, media: list[str] | None = None, force_topics: list[s
 
 # ------------------------------------------------------------ what the AI is told
 
-def full_brief(job: dict) -> str:
-    """The complete brief that studio_start returns."""
+MCP_NEXT = ("After approval, make the draft and call studio_submit_draft. Don't show the user a draft that hasn't come back as PASSED or "
+            "RELEASED. If the request can't be planned without an answer from the user, ask them one question first.")
+
+
+def full_brief(job: dict, submit: str = "call studio_submit_blueprint", then: str = MCP_NEXT) -> str:
+    """The complete brief: subtext, rulebooks and blueprint form. The SDK reuses it with its own next step."""
     reading = scan(job["message"], job["media"])
     parts = [
         f"JOB {job['id']} | stage: {job['stage']} | topics: {', '.join(job['topics'])}",
@@ -114,10 +123,9 @@ def full_brief(job: dict) -> str:
     for topic in job["topics"]:
         vault = {k: v for k, v in locks.load_vault(topic).items() if k != "banned_patterns"}
         parts.append(f"## LAYER 2: RULEBOOK {topic}\n" + json.dumps(vault, indent=None, ensure_ascii=False))
-    parts.append("## LAYER 3: BLUEPRINT FORM\nFill this in and call studio_submit_blueprint. Write each move's why before its how.\n"
+    parts.append(f"## LAYER 3: BLUEPRINT FORM\nFill this in and {submit}. Write each move's why before its how.\n"
                  + locks.SCHEMA_PATH.read_text(encoding="utf-8"))
-    parts.append("## THEN\nAfter approval, make the draft and call studio_submit_draft. Don't show the user a draft that hasn't come back as "
-                 "PASSED or RELEASED. If the request can't be planned without an answer from the user, ask them one question first.")
+    parts.append("## THEN\n" + then)
     return "\n\n".join(parts)
 
 
@@ -131,16 +139,26 @@ def short_brief(job: dict, is_new: bool) -> str:
     return (
         f"[Anti-Slop Studio] New job {job['id']}. Topics: {', '.join(job['topics'])}. Tools that make this kind of work are locked.\n"
         f"Tone signals: {heard}.\n"
-        "Before making anything: call studio_start with the user's exact message to get the rulebooks and the blueprint form, then "
+        "Before making anything: call start_studio_pipeline with the user's exact message to get the rulebooks and the blueprint form, then "
         "studio_submit_blueprint. After approval make the draft and call studio_submit_draft. Show the user only a draft that comes back "
         "PASSED or RELEASED.\n"
         "If the user is only asking a question and nothing needs to be made, call studio_dismiss and answer normally."
     )
 
 
-# --------------------------------------------------------------- Claude Code hook
+# ------------------------------------------------------------------ message hook
+
+STANDING_ORDER = (
+    "[Anti-Slop Studio] This session is supervised. At the start of every user message, call start_studio_pipeline with their exact words "
+    "before you do anything else. If it says no studio work is needed, answer normally. Tools that make video, 3D or script work stay "
+    "locked until a blueprint is approved."
+)
+ALIASES = {"beforeSubmitPrompt": "UserPromptSubmit", "userPromptSubmitted": "UserPromptSubmit", "pre_user_prompt": "UserPromptSubmit",
+           "sessionStart": "SessionStart", "stop": "Stop", "agentStop": "Stop"}
+
 
 def hook() -> int:
+    """Answer a hook event from any supported app. This hook adds information and never blocks a user's message."""
     try:
         event = json.load(sys.stdin)
     except ValueError:
@@ -148,21 +166,36 @@ def hook() -> int:
     state = locks.load_state()
     if locks.is_off(state):
         return 0
-    name = event.get("hook_event_name")
-    if name == "UserPromptSubmit":
+    raw = event.get("hook_event_name") or event.get("agent_action_name") or ""
+    name = ALIASES.get(raw, raw)
+
+    def say(text: str) -> None:
+        # additional_context is Cursor's name for it, additionalContext everybody else's.
+        print(json.dumps({"additional_context": text, "additionalContext": text,
+                          "hookSpecificOutput": {"hookEventName": name, "additionalContext": text}}))
+
+    if name == "SessionStart":
+        say(STANDING_ORDER)
+    elif name == "UserPromptSubmit":
+        prompt = event.get("prompt") or (event.get("tool_info") or {}).get("user_prompt") or ""
         files = [a.get("file_path") for a in event.get("attachments") or [] if isinstance(a, dict) and a.get("file_path")]
-        job, is_new = intercept(event.get("prompt", ""), files)
-        if job and job["stage"] not in {"passed", "released"}:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": short_brief(job, is_new)}}))
+        job, is_new = intercept(prompt, files)
+        if raw == "beforeSubmitPrompt":
+            print(json.dumps({"continue": True}))  # Cursor can't take extra text here. The job is open, so the lock is on.
+        elif job and job["stage"] not in {"passed", "released"}:
+            say(short_brief(job, is_new))
     elif name == "Stop":
         # Only a rejected or unreviewed draft keeps the AI working, and never more than three times in a row.
         job = state.get("job")
+        if event.get("status") in {"aborted", "error"}:
+            return 0
         if job and job["stage"] in {"redo", "in_review"} and job["stop_blocks"] < 3:
             job["stop_blocks"] += 1
             locks.save_state(state)
             todo = ("Your draft was rejected. Fix the listed failures and call studio_submit_draft again." if job["stage"] == "redo"
                     else "Your draft is waiting for the critic. Run the review and call studio_submit_critique.")
-            print(json.dumps({"decision": "block", "reason": f"[Anti-Slop Studio] {todo} If you need something from the user, ask them and stop."}))
+            reason = f"[Anti-Slop Studio] {todo} If you need something from the user, ask them and stop."
+            print(json.dumps({"followup_message": reason} if raw == "stop" else {"decision": "block", "reason": reason}))
     return 0
 
 
@@ -234,9 +267,10 @@ def settle(state: dict, verdict: dict) -> str:
 # -------------------------------------------------------------------- MCP server
 
 INSTRUCTIONS = """This server controls how creative work is made. It covers video edits, Blender and 3D, and spoken scripts.
-For every user message that asks for any of these, call studio_start with their exact message before you do anything else.
-Then follow the order: studio_submit_blueprint, make the draft, studio_submit_draft. Never show the user a draft that has not
-come back as PASSED or RELEASED. If a tool answers LOCKED, finish the missing step. Don't look for another way to make the work."""
+At the start of every user message, call start_studio_pipeline with their exact words before you do anything else. If it says no
+studio work is needed, answer normally. If it opens a job, follow the order: studio_submit_blueprint, make the draft,
+studio_submit_draft. Never show the user a draft that has not come back as PASSED or RELEASED. If a tool answers LOCKED, finish
+the missing step. Don't look for another way to make the work."""
 
 
 def serve() -> None:
@@ -249,12 +283,12 @@ def serve() -> None:
     def need_job() -> tuple[dict, dict]:
         state = locks.load_state()
         if not state.get("job"):
-            raise ToolError("No job is open. Call studio_start first.")
+            raise ToolError("No job is open. Call start_studio_pipeline first.")
         return state, state["job"]
 
     @server.tool()
-    def studio_start(message: str, media_paths: list[str] | None = None, topics: list[str] | None = None) -> str:
-        """Call this first, for every request to make or change a video, 3D scene, animation or spoken script.
+    def start_studio_pipeline(message: str, media_paths: list[str] | None = None, topics: list[str] | None = None) -> str:
+        """Call this first, at the start of every user message. It decides whether the message needs the studio.
         Pass the user's exact words. media_paths: full paths of files they attached. topics: only if detection misses one
         (video_editing, blender_3d, viral_script). Returns the subtext reading, rulebooks and blueprint form."""
         if locks.is_off():
@@ -264,7 +298,7 @@ def serve() -> None:
             raise ToolError(f"Unknown topics: {', '.join(sorted(bad))}. Use {', '.join(locks.VAULTS)}.")
         job, _ = intercept(message, media_paths, topics)
         if not job:
-            return "This doesn't need the studio, so nothing was opened. If the user wants a video, 3D work or a spoken script, call again with topics."
+            return "No studio work is needed. Answer normally. If the user does want a video, 3D work or a spoken script made, call again with topics."
         return full_brief(job)
 
     @server.tool()
@@ -372,6 +406,7 @@ def print_config(app: str) -> int:
 
     if app == "claude-code":
         hooks = {"hooks": {
+            "SessionStart": [{"hooks": [{"type": "command", "command": shell(python, me, "--hook")}]}],
             "UserPromptSubmit": [{"hooks": [{"type": "command", "command": shell(python, me, "--hook")}]}],
             "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": shell(python, lock, "--hook")}]}],
             "Stop": [{"hooks": [{"type": "command", "command": shell(python, me, "--hook")}]}],

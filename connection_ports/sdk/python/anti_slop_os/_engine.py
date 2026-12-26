@@ -1,0 +1,16 @@
+"""Finds the five layers, either inside the installed package or in the repo around it."""
+import sys
+from pathlib import Path
+
+_here = Path(__file__).resolve().parent
+ROOT = _here / "_studio" if (_here / "_studio").is_dir() else _here.parents[3]
+for folder in (ROOT, ROOT / "mcp-server"):
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
+
+import interceptor  # noqa: E402
+import tool_locks  # noqa: E402
+from layer4_sandboxes import blender_render_check  # noqa: E402
+from layer5_ruthless_critic import rejection_loop  # noqa: E402
+
+__all__ = ["ROOT", "interceptor", "tool_locks", "blender_render_check", "rejection_loop"]

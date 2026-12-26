@@ -5,3 +5,7 @@ venv/
 .env
 .DS_Store
 *.blend1
+node_modules/
+dist/
+*.egg-info/
+*.tgz

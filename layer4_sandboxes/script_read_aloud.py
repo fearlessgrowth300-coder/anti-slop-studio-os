@@ -142,7 +142,7 @@ def analyse(text: str, target_seconds: float | None = None, holds: list | None =
     clock = 0.0
 
     paragraphs = strip_directions(text)
-    for paragraph in paragraphs:
+    for number, paragraph in enumerate(paragraphs, 1):
         for sentence in split_sentences(paragraph):
             words = re.findall(r"[A-Za-z']+", spoken(sentence))
             count = sum(syllables(w) for w in words)
@@ -152,7 +152,7 @@ def analyse(text: str, target_seconds: float | None = None, holds: list | None =
             end = clock
             clock += 0.35
             lines.append({
-                "start": round(start, 1), "end": round(end, 1), "words": len(words), "syllables": count,
+                "paragraph": number, "start": round(start, 1), "end": round(end, 1), "words": len(words), "syllables": count,
                 "breath": longest_breath(sentence), "text": sentence,
                 "pull": [name for name, p in TENSION.items() if re.search(p, sentence, re.I)],
             })

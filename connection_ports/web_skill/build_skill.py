@@ -12,7 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 OUT = HERE / "anti-slop-studio-skill.zip"
-PARTS = ["SKILL.md", "PROJECT_INSTRUCTIONS.md", "state_machine.json", "layer1_psychology", "veteran_vaults", "layer3_blueprint_gate", "layer4_sandboxes",
+PARTS = ["SKILL.md", "PROJECT_INSTRUCTIONS.md", "state_machine.json", "layer0_creator_memory", "layer1_psychology", "veteran_vaults", "layer3_blueprint_gate", "layer4_sandboxes",
          "layer5_ruthless_critic/director_persona.md"]
 
 

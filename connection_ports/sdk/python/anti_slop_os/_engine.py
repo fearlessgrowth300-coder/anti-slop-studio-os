@@ -10,8 +10,9 @@ for folder in (ROOT, ROOT / "mcp_server"):
 
 import interceptor  # noqa: E402
 import tool_locks  # noqa: E402
-from layer3_blueprint_gate import why_gate  # noqa: E402
+from layer0_creator_memory.memory_store import CreatorMemoryStore  # noqa: E402
+from layer3_blueprint_gate import surgical_patch, why_gate  # noqa: E402
 from layer4_sandboxes import blender_render_check, loopback  # noqa: E402
 from layer5_ruthless_critic import rejection_loop  # noqa: E402
 
-__all__ = ["ROOT", "interceptor", "tool_locks", "why_gate", "loopback", "blender_render_check", "rejection_loop"]
+__all__ = ["ROOT", "CreatorMemoryStore", "surgical_patch", "interceptor", "tool_locks", "why_gate", "loopback", "blender_render_check", "rejection_loop"]

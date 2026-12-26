@@ -1,6 +1,6 @@
 """Lets the Node SDK use this engine. JSON lines on stdin and stdout, one request per process.
 
-Node sends {"message", "media", "topics", "max_redos", "pass_score", "render"}. This side then sends "ask", "render" and "event" lines, waits
+Node sends {"message", "media", "topics", "max_redos", "pass_score", "memory", "render"}. This side then sends "ask", "render" and "event" lines, waits
 for a {"id", "value"} or {"id", "error"} reply to the first two, and finishes with "result" or "error".
 """
 from __future__ import annotations
@@ -9,6 +9,7 @@ import json
 import sys
 from dataclasses import asdict
 
+from anti_slop_os import CreatorMemoryStore
 from anti_slop_os.studio import Studio, StudioError
 
 
@@ -40,6 +41,7 @@ def main() -> int:
     job = json.loads(sys.stdin.readline())
     try:
         studio = Studio(asker("maker"), critic=asker("critic"), eyes=asker("eyes"), max_redos=job.get("max_redos", 5), pass_score=job.get("pass_score"),
+                        memory=CreatorMemoryStore(None if job["memory"] is True else job["memory"]) if job.get("memory") else None,
                         render=(lambda draft, blueprint: request("render", draft=draft, blueprint=blueprint)) if job.get("render") else None,
                         on_event=lambda name, details: send("event", name=name, details=details))
         send("result", value=asdict(studio.run(job["message"], media=job.get("media"), topics=job.get("topics"))))

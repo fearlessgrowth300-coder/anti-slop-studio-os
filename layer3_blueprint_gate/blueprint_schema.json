@@ -10,7 +10,7 @@
     "topics": {
       "description": "Which rulebooks this job uses. Must include every topic the interceptor found. You may add more.",
       "type": "array", "minItems": 1, "uniqueItems": true,
-      "items": {"enum": ["video_editing", "blender_3d", "viral_script"]}
+      "items": {"enum": ["video_editing", "motion_graphics", "viral_script", "blender_3d", "full_stack_product", "marketing_persuasion"]}
     },
     "emotional_north_star": {
       "description": "One sentence: what this piece does to the person who sees it. Every action has to serve it.",
@@ -72,6 +72,15 @@
         "silent": {"type": "boolean", "description": "True only when the piece is meant to have no sound."},
         "camera": {"type": "string", "minLength": 15, "description": "Lens, position, and who or what is holding it."},
         "light_sources": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 6}},
+        "easing": {"type": "string", "minLength": 8, "description": "Motion graphics: the curve used for entrances and exits, such as cubic-bezier(0.16, 1, 0.3, 1). Never linear."},
+        "primary_cta": {"type": "string", "minLength": 3, "description": "Web and marketing: the one thing the person should do next."},
+        "type_scale": {"type": "number", "minimum": 1.1, "maximum": 1.7, "description": "Web: the ratio between text sizes, such as 1.25 or 1.333."},
+        "data_contract": {"type": "string", "minLength": 15, "description": "Web: the state, API shapes and failure cases, decided before any UI. For a static page, say that it has no data."},
+        "states": {"type": "string", "minLength": 15, "description": "Web: what the visitor sees while loading, when empty, and when something fails."},
+        "awareness_stage": {"enum": ["unaware", "problem-aware", "solution-aware", "product-aware", "most-aware"], "description": "Marketing: where the reader is now (Schwartz)."},
+        "blocking_belief": {"type": "string", "minLength": 12, "description": "Marketing: the one doubt that stops them, in their own words."},
+        "proof": {"type": "string", "minLength": 12, "description": "Marketing: the real evidence that answers the doubt, and where it comes from. If the user has given none, say so. Never invent it."},
+        "customer_language": {"type": "array", "items": {"type": "string", "minLength": 4}, "description": "Marketing: exact phrases from real customers. Leave it out if you have none."},
         "speaker": {"type": "string", "minLength": 8, "description": "Who is talking and how they talk."},
         "intentional_clipping": {
           "description": "Objects that are meant to go into the floor, such as a buried rock.",
@@ -92,28 +101,30 @@
       }
     },
     "actions": {
-      "description": "Every creative decision, in order. One action for every cut, every 3D object and every script paragraph, plus any camera, light, sound or pose choice that matters. The finished work is compared with this list.",
+      "description": "Every creative decision, in order. One action for every cut, every 3D object, every paragraph of a script or copy, every section of a web page and every main graphic, plus any camera, light, sound or pose choice that matters. The finished work is compared with this list.",
       "type": "array", "minItems": 3,
       "items": {
         "type": "object", "additionalProperties": false,
         "required": ["step_id", "kind", "at_seconds", "action_description", "human_reason", "viewer_effect", "rule_refs", "rejected", "how"],
         "properties": {
           "step_id": {"type": "integer", "minimum": 1, "description": "1, 2, 3 and so on. No repeats."},
-          "kind": {"enum": ["cut", "object", "paragraph", "camera", "light", "sound", "text", "pose", "effect"]},
+          "kind": {"enum": ["cut", "graphic", "object", "paragraph", "section", "mechanic", "camera", "light", "sound", "text", "pose", "effect"]},
           "at_seconds": {"type": "number", "minimum": 0, "description": "For a cut, the exact second it happens. Use 0 for things that apply throughout."},
           "timestamp_or_stage": {"type": "string", "description": "Optional label in words, such as 'impact' or 'blocking stage'."},
           "object_name": {"type": "string", "minLength": 1, "description": "For kind object: its exact name in Blender, or its parent, its collection, or a group such as 'Rock*'."},
-          "paragraph": {"type": "integer", "minimum": 1, "description": "For kind paragraph: its number in the script, counting from 1."},
+          "paragraph": {"type": "integer", "minimum": 1, "description": "For kind paragraph: its number in the script or copy, counting from 1."},
+          "selector": {"type": "string", "minLength": 2, "description": "For kind section: the CSS selector of that block on the finished page, such as '#hero' or 'footer'. Give every section an id."},
           "action_description": {"type": "string", "minLength": 8},
           "human_reason": {"type": "string", "minLength": 40, "description": "Why a person needs this. Say what they feel or understand here that they would miss without it. Not how it looks and not how it is done."},
           "viewer_effect": {"type": "string", "minLength": 12, "description": "What the viewer feels or wonders because of it."},
-          "rule_refs": {"description": "Ids from the vault: rules or law_ids. Every cut needs at least one VE-M id, which is the Murch priority it serves.", "type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^(VE|BL|VS)-[A-Z]?\\d{1,2}$"}},
+          "rule_refs": {"description": "Ids from the vault: rules or law_ids. Every cut needs at least one VE-M id, which is the Murch priority it serves.", "type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^(VE|MG|VS|BL|3D|WEB|ENG|MKT)-[A-Z]?\\d{1,2}$"}},
           "rejected": {"type": "string", "minLength": 12, "description": "The obvious choice you turned down, and why."},
           "how": {"type": "string", "minLength": 12, "description": "Written last."}
         },
         "allOf": [
           {"if": {"properties": {"kind": {"const": "object"}}, "required": ["kind"]}, "then": {"required": ["object_name"]}},
-          {"if": {"properties": {"kind": {"const": "paragraph"}}, "required": ["kind"]}, "then": {"required": ["paragraph"]}}
+          {"if": {"properties": {"kind": {"const": "paragraph"}}, "required": ["kind"]}, "then": {"required": ["paragraph"]}},
+          {"if": {"properties": {"kind": {"const": "section"}}, "required": ["kind"]}, "then": {"required": ["selector"]}}
         ]
       }
     },
@@ -142,6 +153,18 @@
     {
       "if": {"properties": {"topics": {"contains": {"const": "viral_script"}}}, "required": ["topics"]},
       "then": {"properties": {"specs": {"required": ["total_seconds", "speaker"]}}}
+    },
+    {
+      "if": {"properties": {"topics": {"contains": {"const": "motion_graphics"}}}, "required": ["topics"]},
+      "then": {"properties": {"specs": {"required": ["total_seconds", "aspect_ratio", "fps", "easing"]}}}
+    },
+    {
+      "if": {"properties": {"topics": {"contains": {"const": "full_stack_product"}}}, "required": ["topics"]},
+      "then": {"properties": {"specs": {"required": ["primary_cta", "type_scale", "data_contract", "states"]}}}
+    },
+    {
+      "if": {"properties": {"topics": {"contains": {"const": "marketing_persuasion"}}}, "required": ["topics"]},
+      "then": {"properties": {"specs": {"required": ["primary_cta", "awareness_stage", "blocking_belief", "proof"]}}}
     }
   ],
   "$defs": {
@@ -171,7 +194,7 @@
       "video", "scene", "shot", "script", "content", "story", "viewer", "viewers", "audience", "people", "person", "human", "everyone", "important"
     ],
     "empty_reasons": [
-      "makes it better", "adds visual interest", "engages the viewer", "nice transition", "cool effect", "standard practice",
+      "improves user experience", "clean design", "makes it better", "adds visual interest", "engages the viewer", "nice transition", "cool effect", "standard practice",
       "looks cool", "look cool", "looks good", "look good", "looks nice", "more engaging", "to engage", "makes it pop",
       "make it pop", "eye-catching", "eye catching", "visually appealing", "visually stunning", "looks professional",
       "more professional", "cinematic feel", "adds interest", "adds energy", "keeps it interesting", "best practice",

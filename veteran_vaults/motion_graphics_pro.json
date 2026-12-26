@@ -1,0 +1,38 @@
+{
+  "vault_id": "VAULT-MG-100",
+  "vault_name": "Master Motion Graphics & Broadcast Sound Design Vault",
+  "core_philosophy": "Motion is meaning, never decoration. Every keyframe must obey mass, momentum, arcs, and tactile audio reinforcement.",
+  "master_laws": [
+    {"id": "MG-01", "name": "Graph-Editor Weight & Slow-In/Slow-Out", "rule": "Linear interpolation is forbidden for UI/graphics. Entrances must use exponential ease-out curves (e.g., cubic-bezier(0.16, 1, 0.3, 1)) so elements arrive fast and settle with physical mass; exits use ease-in acceleration."},
+    {"id": "MG-02", "name": "Anticipation, Overshoot & Follow-Through", "rule": "Major focal graphics require 2-4 frames of micro-anticipation or 3-6% overshoot settle, with secondary elements (shadows, sub-labels, borders) staggered by 2-3 frames so nothing stops like a rigid brick."},
+    {"id": "MG-03", "name": "Natural Arc Trajectories", "rule": "Multi-axis movements across the frame must travel along subtle curved Bezier paths rather than mechanical diagonal straight lines."},
+    {"id": "MG-04", "name": "Typography Hierarchy & Safe-Zone Discipline", "rule": "Limit on-screen callouts to max 2 font weights and 5-7 words per beat. Maintain >= 4.5:1 contrast against moving video via subtle backdrop scrims and respect 9:16 / 16:9 platform UI safe zones."},
+    {"id": "MG-05", "name": "Tactile Foley Layering (-20dB Rule)", "rule": "Every primary graphic entrance, number counter, or transition requires frequency-matched foley (sub-thump for heavy cards, crisp mechanical tick for data, filtered air whoosh for slides) mixed at -18dB to -24dB relative to lead dialogue."}
+  ],
+  "anti_slop_ban_list": [
+    "linear default keyframes with robotic start/stop",
+    "animating background, headline, icon, and border simultaneously without stagger",
+    "stock template lower-thirds that clash with broadcast color palette",
+    "unmixed loud stock whooshes masking spoken dialogue",
+    "rainbow gradient text or excessive drop-shadow blur"
+  ],
+  "plan_ban_patterns": [
+    {"regex": "linear\\s+(?:key\\w*|interpolation|easing|motion|movement)", "problem": "linear keyframes"},
+    {"regex": "rainbow\\s+(?:gradient|text)", "problem": "rainbow gradient text"},
+    {"regex": "(?:everything|all (?:the )?elements?)\\s+(?:\\w+\\s+){0,3}(?:at once|simultaneously|together|at the same time)", "problem": "animating everything at once without stagger"},
+    {"regex": "(?:stock|template)\\s+lower[- ]thirds?", "problem": "stock lower-thirds"},
+    {"regex": "\\bstock\\s+whoosh", "problem": "stock whooshes"}
+  ],
+  "vault": "motion_graphics",
+  "note": "Checked with the video sandbox. Numbers are studio defaults. Break one on purpose and explain it in the blueprint.",
+  "rules": [
+    {"id": "MG-06", "area": "purpose", "rule": "Name what each graphic makes clearer. If the voice or the picture already says it, cut it.", "why": "A graphic that repeats something splits attention and adds nothing.", "apply": "Finish the sentence: without this graphic, the viewer would not understand that..."},
+    {"id": "MG-07", "area": "reading_time", "rule": "Keep text still long enough to read twice, then get out.", "why": "Text that leaves too early feels like a mistake, and text that stays too long feels like a slide.", "apply": "Count half a second per word as a starting point, after the entrance has settled."},
+    {"id": "MG-08", "area": "contrast", "rule": "Hold still before the biggest move.", "why": "Constant motion hides the one move that matters.", "apply": "Leave at least 8 frames of rest before the main graphic."}
+  ],
+  "final_checks": [
+    "Pause on any frame: is there one clear thing to look at?",
+    "Which graphic could go without anyone missing it? Remove it.",
+    "Is the voice still easy to follow with the sound effects on?"
+  ]
+}

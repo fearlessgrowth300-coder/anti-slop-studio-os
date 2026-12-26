@@ -1,11 +1,12 @@
 {
   "name": "anti-slop-studio-os",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "purpose": "The order of work for every message. A state may only be left through one of its exits.",
   "laws": {
     "why_gate": "Every cut, object and paragraph has its own specific human_reason. Anything made without one is rejected.",
     "loopback": "Pictures and the sound wave of the work are looked at, and every question is answered with evidence, before anyone judges it.",
-    "cold_critic": "The critic is a fresh agent that never sees the plan's reasons, the maker's notes or earlier verdicts. If that isn't possible, the result is labelled self-review."
+    "cold_critic": "The critic is a fresh agent that never sees the plan's reasons, the maker's notes or earlier verdicts. If that isn't possible, the result is labelled self-review.",
+    "surgical_patch": "After a rejection, only the flagged steps may change. Every other step comes back exactly as it was. A flaw about the whole piece opens every step."
   },
   "start": "READ_MESSAGE",
   "max_redos": 5,
@@ -20,7 +21,7 @@
         },
         {
           "when": "Something is being made or changed",
-          "go": "SUBTEXT"
+          "go": "MEMORY"
         }
       ]
     },
@@ -30,6 +31,18 @@
         {
           "when": "Answered",
           "go": "END"
+        }
+      ]
+    },
+    "MEMORY": {
+      "gate": 0,
+      "gate_name": "Creator memory",
+      "do": "Use what is known about this creator: brand, banned words, past critic mistakes, proven winners. Without a saved profile, use what the user has said in this project, and ask once for their brand if the look or voice matters.",
+      "never": "Tell the critic any of it.",
+      "exits": [
+        {
+          "when": "The brand and past mistakes are known, or there are none",
+          "go": "SUBTEXT"
         }
       ]
     },
@@ -76,10 +89,13 @@
       "gate_name": "Load the veteran vault",
       "read_by_topic": {
         "video_editing": "veteran_vaults/video_editing_pro.json",
+        "motion_graphics": "veteran_vaults/motion_graphics_pro.json",
+        "viral_script": "veteran_vaults/viral_script_pro.json",
         "blender_3d": "veteran_vaults/blender_3d_game.json",
-        "viral_script": "veteran_vaults/viral_script_pro.json"
+        "full_stack_product": "veteran_vaults/full_stack_product_pro.json",
+        "marketing_persuasion": "veteran_vaults/marketing_persuasion_pro.json"
       },
-      "do": "Load every vault that fits. Captions, posts and ads use viral_script. Enforce every master law and obey the ban list.",
+      "do": "Load every vault that fits. Captions and posts use viral_script. Ads, emails and sales copy use marketing_persuasion. Enforce every law and obey the ban list.",
       "exits": [
         {
           "when": "Rules, limits and ban-list are loaded",
@@ -89,7 +105,7 @@
     },
     "BLUEPRINT": {
       "gate": [
-        "At least three moves, and one for every cut, 3D object and script paragraph",
+        "At least three actions, and one for every cut, main graphic, 3D object, paragraph and page section",
         "Each has its own human_reason: what a person feels or understands there that they would miss without it",
         "No reason that would fit any piece, such as 'looks cool' or 'more engaging'",
         "Every cut names the Murch priority it serves, from VE-M1 (emotion, 51%) to VE-M6 (3D continuity, 4%)",
@@ -130,7 +146,10 @@
       "run_if_possible": {
         "viral_script": "python layer4_sandboxes/script_read_aloud.py FILE --target-seconds N",
         "video_editing": "python layer4_sandboxes/video_playback_sim.py FILE --out DIR",
-        "blender_3d": "python layer4_sandboxes/blender_render_check.py FILE --out DIR"
+        "blender_3d": "python layer4_sandboxes/blender_render_check.py FILE --out DIR",
+        "motion_graphics": "python layer4_sandboxes/video_playback_sim.py FILE --out DIR",
+        "full_stack_product": "python layer4_sandboxes/web_page_check.py FILE_OR_ADDRESS --out DIR",
+        "marketing_persuasion": "python layer4_sandboxes/copy_read_check.py FILE"
       },
       "otherwise": "Check by reading: banned phrases, limits, breath length, rhythm and the first three seconds.",
       "never": "Claim a test that was not run.",
@@ -217,7 +236,7 @@
       ]
     },
     "REDO": {
-      "do": "Count one re-do. Fix the cause and protect the strongest moment.",
+      "do": "Count one re-do. Match each flaw to its step and change only those steps. Fix the cause and protect the strongest moment.",
       "exits": [
         {
           "when": "The draft has changed",

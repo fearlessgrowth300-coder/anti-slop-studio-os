@@ -1,0 +1,84 @@
+{
+  "vault_id": "VAULT-MKT-100",
+  "vault_name": "100-Year Master Market Research, Ads, Email & Storytelling Vault",
+  "core_philosophy": "Copy is not written; it is assembled from deep customer research. Channel existing human desire rather than inventing hype.",
+  "market_research_and_awareness_laws": [
+    {"id": "MKT-01", "name": "Schwartz 5-Stage Awareness Matching", "rule": "Diagnose whether the prospect is Unaware, Problem-Aware, Solution-Aware, Product-Aware, or Most-Aware before writing a single word. Never pitch product features to a Problem-Aware reader who only feels symptoms."},
+    {"id": "MKT-02", "name": "Voice-of-Customer (VoC) Language Theft", "rule": "Extract exact verbatim phrases, frustrations, and metaphors from real buyer reviews, support logs, and community threads. Mirror their exact vocabulary instead of corporate paraphrasing."},
+    {"id": "MKT-03", "name": "The Blocking Belief & Reason-Why Proof (Hopkins)", "rule": "Identify the single biggest skepticism blocking the purchase ('won't work for me', 'too slow') and dismantle it with concrete, verifiable proof, numbers, or mechanism demonstrations."}
+  ],
+  "channel_execution_laws": {
+    "paid_ads_and_hooks": [
+      "Ogilvy 80-Cent Rule: 5x more people read the headline/hook than the body. Test radically different angles (contrarian, story-lead, proof-first) rather than minor word tweaks.",
+      "One Promise, One CTA: Keep every ad focused on one believable transformation and one single next action."
+    ],
+    "email_marketing": [
+      "Curiosity-Driven Subject Lines: Open a specific loop without clickbait deception; write the body as a 1-to-1 personal letter to a single reader.",
+      "Sugarman Slippery Slide: Every short sentence exists solely to compel the reader to read the next sentence until the natural bridge to the offer."
+    ],
+    "brand_storytelling": [
+      "Epiphany & Transformation Arc: Anchor stories in Normal World -> Inciting Friction -> Failed Old Way -> Discovery Mechanism -> Measurable New Reality."
+    ]
+  },
+  "anti_slop_ban_list": [
+    "unsubstantiated superlatives ('best', 'revolutionary', 'skyrocket your sales')",
+    "writing from the company's ego ('We are proud to announce') instead of the reader's self-interest",
+    "stacking 5 competing promises or multiple CTAs in one ad or email",
+    "fake urgency timers or fabricated testimonials",
+    "corporate buzzword soup ('synergy', 'paradigm shift', 'elevate your brand')"
+  ],
+  "law_ids": {
+    "MKT-A1": "paid_ads_and_hooks: Ogilvy 80-Cent Rule",
+    "MKT-A2": "paid_ads_and_hooks: One Promise, One CTA",
+    "MKT-E1": "email_marketing: Curiosity-Driven Subject Lines",
+    "MKT-E2": "email_marketing: Sugarman Slippery Slide",
+    "MKT-S1": "brand_storytelling: Epiphany & Transformation Arc"
+  },
+  "plan_ban_patterns": [
+    {"regex": "(?:fake|invented|made[- ]up|fabricated)\\s+(?:urgency|scarcity|testimonials?|reviews?|quotes?|numbers?|statistics?)", "problem": "fake urgency or fabricated proof"},
+    {"regex": "countdown\\s+timer", "problem": "an urgency timer. If the deadline is real, write the date instead"},
+    {"regex": "(?:several|multiple|many|two|three|\\d)\\s+(?:different\\s+)?(?:ctas?|calls? to action)", "problem": "more than one call to action"}
+  ],
+  "vault": "marketing_persuasion",
+  "note": "For ads, emails, sales copy and brand stories. Numbers are studio defaults. Advertising law differs by country, so claims need real proof.",
+  "limits": {
+    "subject_max_chars": 60,
+    "we_to_you_max": 1.0,
+    "cta_kinds_max": 1,
+    "cta_kinds_hard_max": 2,
+    "sentence_words_max": 28
+  },
+  "banned_phrases": [
+    {"phrase": "synergy", "instead": "Say who does what together"},
+    {"phrase": "paradigm shift", "instead": "Say what changed"},
+    {"phrase": "elevate your", "instead": "Say the visible result"},
+    {"phrase": "we are proud to announce", "instead": "Open with what the reader gets"},
+    {"phrase": "we're proud to announce", "instead": "Open with what the reader gets"},
+    {"phrase": "we are excited to", "instead": "Open with what the reader gets"},
+    {"phrase": "we're excited to", "instead": "Open with what the reader gets"},
+    {"phrase": "skyrocket", "instead": "Give the real number"},
+    {"phrase": "revolutionary", "instead": "Say what is new"},
+    {"phrase": "cutting-edge", "instead": "Name the technology and what it does"},
+    {"phrase": "world-class", "instead": "Give the proof"},
+    {"phrase": "game-changer", "instead": "Say what changed"},
+    {"phrase": "take it to the next level", "instead": "Say the visible result"},
+    {"phrase": "in today's fast-paced world", "instead": "Start with the reader's moment"},
+    {"phrase": "unlock your full potential", "instead": "Say what they will be able to do"},
+    {"phrase": "i hope this email finds you well", "instead": "Start with the reason you are writing"},
+    {"phrase": "act now", "severity": "warn", "instead": "Give the real reason to decide today"},
+    {"phrase": "limited time", "severity": "warn", "instead": "Give the real end date"},
+    {"phrase": "hurry", "severity": "warn", "instead": "Give the real end date"},
+    {"phrase": "don't miss out", "severity": "warn", "instead": "Say what they would lose"},
+    {"phrase": "the best", "severity": "warn", "instead": "Prove it, or say best for whom"}
+  ],
+  "rules": [
+    {"id": "MKT-04", "area": "truth", "rule": "Every number, quote, review and deadline is real, and you can say where it came from.", "why": "One false claim costs trust, and in many places it breaks advertising law.", "apply": "Mark anything you can't source as [CHECK] and tell the user. Never invent a customer."},
+    {"id": "MKT-05", "area": "specificity", "rule": "Trade each adjective for a detail that can be checked.", "why": "'Fast' is an opinion. 'Ready before the kettle boils' is a picture.", "apply": "Circle the adjectives. Replace or cut each one."},
+    {"id": "MKT-06", "area": "objection", "rule": "Say the reader's doubt out loud before you answer it.", "why": "An unspoken doubt keeps talking in their head while you sell.", "apply": "Write it in their words, then prove or show."}
+  ],
+  "final_checks": [
+    "Would the reader care if your logo were removed?",
+    "What is the one thing they should do next?",
+    "Which claim would a sceptic question first, and is the proof beside it?"
+  ]
+}

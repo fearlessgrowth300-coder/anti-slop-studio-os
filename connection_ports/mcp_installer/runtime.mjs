@@ -13,7 +13,7 @@ export const VENV = path.join(HOME, "venv");
 export const isWindows = process.platform === "win32";
 export const venvPython = path.join(VENV, isWindows ? "Scripts/python.exe" : "bin/python");
 
-const PARTS = ["mcp_server", "layer1_psychology", "veteran_vaults", "layer3_blueprint_gate", "layer4_sandboxes",
+const PARTS = ["mcp_server", "layer0_creator_memory", "feedback_loop", "layer1_psychology", "veteran_vaults", "layer3_blueprint_gate", "layer4_sandboxes",
   "layer5_ruthless_critic", "SKILL.md", "state_machine.json", "PROJECT_INSTRUCTIONS.md"];
 
 export function run(command, args, options = {}) {
@@ -60,3 +60,12 @@ export function setup() {
   }
   throw new Error("Python 3.11 or newer was not found. Install it from https://www.python.org/downloads/ and run this again.");
 }
+
+/** The page check drives a real browser through Playwright. It uses your own Chrome or Edge, so no browser is downloaded. */
+export function setupWeb() {
+  const pip = run(venvPython, ["-m", "pip", "--version"]).status === 0;
+  must(pip ? run(venvPython, ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", "playwright>=1.45,<2"])
+    : run("uv", ["pip", "install", "--quiet", "--python", venvPython, "playwright>=1.45,<2"]), "Installing the web page check");
+}
+
+export const hasWeb = () => run(venvPython, ["-c", "import playwright"]).status === 0;

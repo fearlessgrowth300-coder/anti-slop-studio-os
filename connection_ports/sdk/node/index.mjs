@@ -59,11 +59,12 @@ export class Studio {
   /**
    * @param ask     async ({ system, prompt, images, role }) => text. Any model works, but send each call as a new conversation.
    * @param options critic: the same kind of function for the rival AI. eyes: the same for looking at pictures. render: async (draft, blueprint) => path, for 3D and video.
-   *                maxRedos: default 5. passScore: default 9.0. onEvent: (name, details) => void.
+   *                maxRedos: default 5. passScore: default 9.0. memory: true for this computer's
+   *                creator memory, or the path of a profile file. onEvent: (name, details) => void.
    */
-  constructor(ask, { critic, eyes, render, maxRedos = 5, passScore, onEvent } = {}) {
+  constructor(ask, { critic, eyes, render, maxRedos = 5, passScore, memory = false, onEvent } = {}) {
     if (typeof ask !== "function") throw new StudioError("Studio needs a function that calls your model.");
-    Object.assign(this, { ask, critic: critic ?? ask, eyes: eyes ?? ask, render, maxRedos, passScore, onEvent });
+    Object.assign(this, { ask, critic: critic ?? ask, eyes: eyes ?? ask, render, maxRedos, passScore, memory, onEvent });
   }
 
   static claude({ model = "claude-opus-5-6", criticModel = model, apiKey = process.env.ANTHROPIC_API_KEY, ...options } = {}) {
@@ -115,7 +116,7 @@ export class Studio {
           send({ id: m.id, error: error?.message || String(error) });
         }
       });
-      send({ message, media, topics, max_redos: this.maxRedos, pass_score: this.passScore ?? null, render: Boolean(this.render) });
+      send({ message, media, topics, max_redos: this.maxRedos, pass_score: this.passScore ?? null, memory: this.memory, render: Boolean(this.render) });
     });
   }
 }

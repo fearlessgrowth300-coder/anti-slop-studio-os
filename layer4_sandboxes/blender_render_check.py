@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
 import importlib.util
 import json
 import math
@@ -153,6 +154,21 @@ def inside(args) -> None:
     if len(roughness) > 1 and len(set(roughness.values())) == 1:
         warn.append(f"All {len(roughness)} materials have the same plain roughness ({next(iter(roughness.values()))}), which looks like plastic.")
 
+    # ---- PBR values: base colour and metal
+    for m in {m for o in subject for m in o.data.materials if m and m.node_tree}:
+        for node in m.node_tree.nodes:
+            if node.type != "BSDF_PRINCIPLED":
+                continue
+            colour, metal = node.inputs["Base Color"], node.inputs["Metallic"]
+            if not colour.is_linked:
+                rgb = list(colour.default_value)[:3]
+                if max(rgb) <= 0.001 or min(rgb) >= 0.999:
+                    hard.append(f"Material {m.name} is pure {'black' if max(rgb) <= 0.001 else 'white'}. Real surfaces stay between {lim['albedo_min']} and {lim['albedo_max']}.")
+                elif max(rgb) < lim["albedo_min"] or min(rgb) > lim["albedo_max"]:
+                    warn.append(f"Material {m.name} has a base colour outside the real range ({lim['albedo_min']} to {lim['albedo_max']}).")
+            if not metal.is_linked and 0.1 < metal.default_value < 0.9:
+                warn.append(f"Material {m.name} is {metal.default_value:.0%} metal. Real materials are either metal or not.")
+
     # ---- texel density: how much texture each square metre gets, compared between objects
     density = {}
     for o in subject:
@@ -172,6 +188,11 @@ def inside(args) -> None:
         bm.free()
         if flat > 0 and area > 0:
             density[o.name] = round(math.sqrt(flat / area), 3)
+            sizes = [n.image.size[0] for m in o.data.materials if m and m.node_tree for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and n.image.size[0]]
+            if sizes:
+                pixels = density[o.name] * max(sizes)
+                if not lim["texel_px_per_m_min"] <= pixels <= lim["texel_px_per_m_max"]:
+                    warn.append(f"{o.name} gets about {pixels:.0f} texture pixels per metre. The budget is {lim['texel_px_per_m_min']} to {lim['texel_px_per_m_max']}.")
     if len(density) > 1 and max(density.values()) / min(density.values()) > lim["texel_density_ratio_max"]:
         sharp, soft = max(density, key=density.get), min(density, key=density.get)
         warn.append(f"Texture sharpness doesn't match: {sharp} gets {density[sharp] / density[soft]:.1f} times the texel density of {soft}.")
@@ -250,6 +271,17 @@ def inside(args) -> None:
         for name, (depth, f) in deepest.items():
             floor_report["sunk"].append({"object": name, "depth_m": round(depth, 3), "frame": f})
             warn.append(f"{name} sinks {depth:.2f} m into {floor_name} at frame {f}.")
+
+    # ---- a fingerprint of every object, so a later version can prove what didn't change
+    prints = {o.name: hashlib.sha256() for o in meshes}
+    for o in meshes:
+        prints[o.name].update(repr([m.name if m else None for m in o.data.materials]).encode())
+        prints[o.name].update(np.round(np.array([v.co for v in o.data.vertices], dtype=np.float64), 3).tobytes())
+    for f in sorted({first, last, *(first + (last - first) * k // 4 for k in (1, 2, 3))}):
+        scene.frame_set(f)
+        for o in meshes:
+            prints[o.name].update((np.round(np.array(o.matrix_world, dtype=np.float64), 3) + 0.0).tobytes())
+    parts = {f"object:{name}": h.hexdigest()[:16] for name, h in prints.items()}
 
     # ---- lights and camera
     lights = [{"name": o.name, "type": o.data.type, "energy": round(o.data.energy, 1)}
@@ -391,7 +423,7 @@ def inside(args) -> None:
 
     objects = [{"name": o.name, "groups": [p.name for p in _parents(o)] + [c.name for c in o.users_collection if c != scene.collection]}
                for o in scene.objects if o.type in {"MESH", "CURVE", "SURFACE", "META", "FONT"} and o.name not in hidden_before]
-    finish(objects=objects, floor=floor_report, blender=bpy.app.version_string, engine=engine, fps=round(fps, 2), frame_range=[first, last], subject=[o.name for o in subject],
+    finish(objects=objects, parts=parts, floor=floor_report, blender=bpy.app.version_string, engine=engine, fps=round(fps, 2), frame_range=[first, last], subject=[o.name for o in subject],
            meshes=mesh_report, texel_density=density, roughness=roughness, lights=lights, camera=cam_report, motion=motion[:12], images=images, image_guide="; ".join(guide))
 
 

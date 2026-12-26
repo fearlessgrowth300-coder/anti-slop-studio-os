@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { APP, HOME, VENV, isWindows, run, setup, venvPython } from "./runtime.mjs";
+import { APP, HOME, VENV, hasWeb, isWindows, run, setup, setupWeb, venvPython } from "./runtime.mjs";
 
 // The npm name works once the package is published. The GitHub form always runs the owner's code.
 const RUN = "npx github:fearlessgrowth300-coder/anti-slop-studio-os";
@@ -15,6 +15,7 @@ Start each line with: ${RUN}
   install                       connect every supported app found on this computer
   install --apps cursor,vscode  connect only these
   install --rules               also add the standing rule to AGENTS.md in this folder
+  install --web                 also install the web page check (about 45 MB, uses your Chrome or Edge)
   install --dry-run             show what would change, and change nothing
   status                        what is connected, and does the server start
   uninstall                     undo all of it
@@ -372,6 +373,7 @@ async function install(options) {
   if (!dryRun) {
     console.log("Preparing the engine. This can take a minute the first time.");
     setup();
+    if (options.web) setupWeb();
     const tools = await handshake();
     if (!tools?.includes("start_studio_pipeline")) throw new Error("The studio server did not start, so no app was changed.");
     if (!fs.existsSync(CRITIC_FILE)) fs.writeFileSync(CRITIC_FILE, CRITIC_TEMPLATE, { mode: 0o600 });
@@ -389,6 +391,7 @@ async function install(options) {
   }
   if (options.rules) editRules(true);
   if (!dryRun) {
+    console.log(hasWeb() ? "\nWeb page check: installed" : "\nWeb page check: not installed. Add it with: install --web");
     const { ready, text } = critic();
     if (ready) console.log(`\n${text}`);
     else notes.push(`${text}\nUntil then the studio can plan and test, but it can't approve anything.`);
@@ -414,7 +417,7 @@ function uninstall(options) {
   if (!options.apps && !dryRun && !notes.length) {
     fs.rmSync(APP, { recursive: true, force: true });
     fs.rmSync(VENV, { recursive: true, force: true });
-    console.log(`Engine removed. Job files and critic.env are still in ${HOME}.`);
+    console.log(`Engine removed. Job files, your creator memory and critic.env are still in ${HOME}.`);
   }
   return notes.length ? 1 : 0;
 }
@@ -431,16 +434,17 @@ async function status() {
   }
   const tools = fs.existsSync(venvPython) ? await handshake() : null;
   console.log(tools ? `  Server: works, ${tools.length} tools` : "  Server: not installed or not starting");
-  if (tools) console.log(`  ${critic().text}`);
+  if (tools) console.log(`  Web page check: ${hasWeb() ? "installed" : "not installed (install --web)"}\n  ${critic().text}`);
   return tools ? 0 : 1;
 }
 
 async function main(argv) {
   const [command, ...rest] = argv;
-  const options = { rules: false, apps: null };
+  const options = { rules: false, web: false, apps: null };
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === "--dry-run") dryRun = true;
     else if (rest[i] === "--rules") options.rules = true;
+    else if (rest[i] === "--web") options.web = true;
     else if (rest[i] === "--apps" && rest[i + 1]) options.apps = rest[++i].split(",").map((s) => s.trim()).filter(Boolean);
     else throw new Error(`Unknown option: ${rest[i]}\n\n${HELP}`);
   }
@@ -449,6 +453,7 @@ async function main(argv) {
   if (command === "status") return status();
   if (command === "setup") {
     setup();
+    if (options.web) setupWeb();
     console.log("Engine ready.");
     return 0;
   }

@@ -1,4 +1,4 @@
-export type Topic = "video_editing" | "blender_3d" | "viral_script";
+export type Topic = "video_editing" | "motion_graphics" | "viral_script" | "blender_3d" | "full_stack_product" | "marketing_persuasion";
 export type Ask = (request: { system: string; prompt: string; images: string[]; role: "maker" | "eyes" | "critic" }) => Promise<string>;
 
 export interface Options {
@@ -7,6 +7,7 @@ export interface Options {
   render?: (draft: string, blueprint: Record<string, unknown>) => Promise<string> | string;
   maxRedos?: number;
   passScore?: number;
+  memory?: boolean | string;
   onEvent?: (name: string, details: Record<string, unknown>) => void;
 }
 

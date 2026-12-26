@@ -21,12 +21,13 @@ for folder in (HERE, HERE.parent):
 import tool_locks as locks  # noqa: E402
 from interceptor import AntiSlopInterceptor, GateError, opening_brief  # noqa: E402
 
-INSTRUCTIONS = """MANDATORY 5-GATE CREATIVE PIPELINE for video edits, Blender and 3D, and spoken scripts.
+INSTRUCTIONS = """MANDATORY 5-GATE CREATIVE PIPELINE for video edits, motion graphics, scripts, Blender and 3D, web pages and apps, and
+marketing (ads, emails, sales copy).
 At the start of every user message, call start_studio_pipeline with their exact words before you do anything else. If it says no
 studio work is needed, answer normally. If it opens a job, go through the gates in strict order: gate_1_human_psychology,
 gate_2_load_veteran_vault, gate_3_lock_blueprint, make the draft, gate_4_sensory_sandbox, gate_5_ruthless_critic. Tools that make
 the work stay locked until gate 3. Never show the user a draft that has not come back as PASSED or RELEASED. You can't score your
-own work: gate 5 does that with a separate critic. If a tool answers LOCKED, finish the missing gate. Don't look for another way."""
+own work: gate 5 does that with a separate critic. After a rejection, change only the steps it names. If a tool answers LOCKED, finish the missing gate. Don't look for another way."""
 
 
 def serve() -> None:
@@ -77,9 +78,10 @@ def serve() -> None:
 
     @server.tool()
     def start_studio_pipeline(message: str, media_paths: list[str] | None = None, topics: list[str] | None = None) -> str:
-        """Call this first, at the start of every user message. It decides whether the message needs the studio, and opens gate 0.
+        """Call this first, at the start of every user message. It decides whether the message needs the studio, and opens gate 0 with
+        the user's creator memory: their brand, past mistakes and proven winners.
         Pass the user's exact words. media_paths: full paths of files they attached. topics: only if detection misses one
-        (video, script, blender)."""
+        (video, motion, script, blender, web, marketing)."""
         if locks.is_off():
             return "The user has switched the studio off. Work normally."
         job = gate(studio.start, message, media_paths, topics)
@@ -105,7 +107,7 @@ def serve() -> None:
 
     @server.tool()
     def gate_2_load_veteran_vault(domain: str) -> str:
-        """GATE 2: load the veteran rulebook and ban list. domain: video, script or blender. Call it once for each topic of the job.
+        """GATE 2: load the veteran rulebook and ban list. domain: video, motion, script, blender, web or marketing. Call it once for each topic of the job.
         The last one also returns the blueprint form."""
         return gate(studio.gate_2_load_veteran_vault, domain)
 
@@ -125,8 +127,8 @@ def serve() -> None:
     def gate_4_sensory_sandbox(sensory_audit_notes: str, path: str | None = None, text: str | None = None, subject: str | None = None,
                                frames: list[int] | None = None) -> list:
         """GATE 4: hand in the draft itself. It is measured, compared with the blueprint, and its pictures are checked by a vision model.
-        sensory_audit_notes: what you saw, heard or tripped over when you inspected it, and where. path: a .blend, video or script file.
-        text: a script. For .blend files: subject is the main object's name, frames are the frames to render."""
+        sensory_audit_notes: what you saw, heard or tripped over when you inspected it, and where. path: a .blend, a video, a text file, or a web page
+        (.html file, folder with index.html, or an address such as http://localhost:3000). text: a script, ad or email. For .blend files: subject is the main object's name, frames are the frames to render."""
         job = open_job()
         if job["id"] not in running:
             job, file = gate(studio.check_gate_4, sensory_audit_notes, path, text)
@@ -152,6 +154,28 @@ def serve() -> None:
         if job["id"] not in running:
             return ["Nothing is running. Call check_tool_unlock_status to see the next step."]
         return collect(job["id"])
+
+    @server.tool()
+    def log_post_publish_feedback(domain: str, hook_text_or_mechanic: str, three_sec_hold_rate_pct: float | None = None,
+                                  avg_percentage_viewed: float | None = None, sharp_dropoff_timestamps: list[str] | None = None,
+                                  top_audience_feedback: list[str] | None = None, other_metrics: dict[str, float] | None = None,
+                                  worked: bool | None = None) -> str:
+        """After publishing: save real results so the next job learns from them. Only pass numbers and comments the user gave you. Never estimate.
+        domain: video, motion, script, blender, web or marketing. For work without a retention curve, pass other_metrics, such as
+        {"click_rate_pct": 3.1}, and worked, which is the user's own judgement."""
+        result = gate(lambda: studio.log_post_publish_feedback(
+            domain=domain, hook_text_or_mechanic=hook_text_or_mechanic, three_sec_hold_rate_pct=three_sec_hold_rate_pct, avg_percentage_viewed=avg_percentage_viewed,
+            sharp_dropoff_timestamps=sharp_dropoff_timestamps, top_audience_feedback=top_audience_feedback, other_metrics=other_metrics, worked=worked))
+        return json.dumps(result, indent=1)
+
+    @server.tool()
+    def save_creator_brand(creator_name: str | None = None, tone_and_voice: str | None = None, banned_words: list[str] | None = None,
+                           primary_colors: list[str] | None = None, typography: str | None = None, audio_mix_target_lufs: float | None = None) -> str:
+        """Remember the user's brand for every later job. Only save what the user told you. Anything left out stays as it is. banned_words
+        replaces the whole list. Colours look like #0F172A."""
+        brand = gate(lambda: studio.save_creator_brand(creator_name=creator_name, tone_and_voice=tone_and_voice, banned_words=banned_words,
+                                                       primary_colors=primary_colors, typography=typography, audio_mix_target_lufs=audio_mix_target_lufs))
+        return "SAVED. Creator memory now holds:\n" + json.dumps(brand, indent=1, ensure_ascii=False)
 
     server.run()
 

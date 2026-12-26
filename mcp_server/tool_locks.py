@@ -81,6 +81,12 @@ TOOL_TOPICS = {
     "video_editing": re.compile(r"video|animation|motion_control|remotion|timeline|editing_room|capcut|premiere|davinci|reframe", re.I),
     "viral_script": re.compile(r"voice_?over|teleprompter|screenplay|(?:video|project|ugc|ad)_script", re.I),
 }
+# Sending mail and publishing sites are everyday jobs, so these are locked only while a job about them is open.
+JOB_TOOL_TOPICS = {
+    "marketing_persuasion": re.compile(r"send_(?:e?mail|message|campaign|newsletter)|(?:create|schedule|publish)_(?:e?mail|draft|ad|ads|campaign|post)|^ads?_|_ads?_(?:write|create|generate)", re.I),
+    "full_stack_product": re.compile(r"(?:create|generate|deploy|publish)_(?:\w+_)?(?:web_?site|site|web_?page|page|app)\b|^deploy", re.I),
+    "motion_graphics": re.compile(r"motion|lottie|after_?effects|animation|video|remotion|timeline", re.I),
+}
 SHELL_TOOLS = {"bash", "shell", "powershell", "terminal", "exec", "run_command", "run_terminal_cmd", "run_in_terminal", "device_bash"}
 FILE_TOOLS = {"write", "edit", "multiedit", "create", "apply_patch", "write_code", "create_file"}
 
@@ -105,7 +111,7 @@ def _command_topic(command: str) -> str | None:
 
 
 OWN_TOOLS = {"start_studio_pipeline", "start_new_studio_session", "check_tool_unlock_status", "get_review_result", "gate_1_human_psychology",
-             "gate_2_load_veteran_vault", "gate_3_lock_blueprint", "gate_4_sensory_sandbox", "gate_5_ruthless_critic"}
+             "log_post_publish_feedback", "save_creator_brand", "gate_2_load_veteran_vault", "gate_3_lock_blueprint", "gate_4_sensory_sandbox", "gate_5_ruthless_critic"}
 
 
 def tool_topic(tool: str, args: dict, job: dict | None) -> str | None:
@@ -123,11 +129,17 @@ def tool_topic(tool: str, args: dict, job: dict | None) -> str | None:
         body = json.dumps(args)
         if path.suffix == ".py" and "import bpy" in body:
             return "blender_3d"
-        if job and "viral_script" in job["topics"] and path.suffix.lower() in {".txt", ".md", ".fountain", ".srt", ".vtt", ".docx"}:
-            return "viral_script"
+        kind = path.suffix.lower()
+        if job and kind in {".txt", ".md", ".fountain", ".srt", ".vtt", ".docx"}:
+            return next((t for t in ("viral_script", "marketing_persuasion") if t in job["topics"]), None)
+        if job and kind in {".html", ".css", ".scss", ".jsx", ".tsx", ".vue", ".svelte", ".astro"} and "full_stack_product" in job["topics"]:
+            return "full_stack_product"
         return None
     if READ_ONLY.match(short):
         return None
+    for topic, pattern in JOB_TOOL_TOPICS.items():
+        if job and topic in job["topics"] and pattern.search(short):
+            return topic
     for topic, pattern in TOOL_TOPICS.items():
         if pattern.search(short):
             return topic
@@ -151,6 +163,8 @@ def check(tool: str, args: dict | None = None, topic: str | None = None) -> tupl
     if not job:
         return False, (f"LOCKED: {tool} makes {topic} work and no job is open. Call start_studio_pipeline with the user's exact message, "
                        "then go through gates 1, 2 and 3.")
+    if topic == "video_editing" and topic not in job["topics"] and "motion_graphics" in job["topics"]:
+        topic = "motion_graphics"  # the same tools make both
     if topic not in job["topics"]:
         return False, (f"LOCKED: the open job covers {', '.join(job['topics'])}, not {topic}. Load its vault with gate_2_load_veteran_vault, then "
                        "lock a new blueprint that includes {topic}.")

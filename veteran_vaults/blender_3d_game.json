@@ -1,54 +1,35 @@
 {
-  "vault_name": "15-Year AAA Game Dev & Blender 3D Production Vault",
-  "core_philosophy": "Every polygon must earn its place in the silhouette or deformation. Graphics mean nothing without tactile physics and readable lighting.",
+  "vault_id": "VAULT-3D-100",
+  "vault_name": "15-Year AAA Game Dev, PBR Lookdev & Blender 3D Vault",
+  "core_philosophy": "Every polygon must earn its place in the silhouette or deformation. Physically accurate PBR values and tactile physics separate studio work from amateur renders.",
   "modeling_and_topology_laws": [
-    "Zero N-Gons on Deforming/Subdivision Meshes: Maintain clean quad edge-flow around joints, bevels, and curved silhouettes; triangulate flat non-deforming surfaces cleanly.",
-    "Polygon Budget Discipline: Concentrate geometry on the primary silhouette and interactive focal points; keep background props optimized (200-2,000 tris).",
-    "Consistent Texel Density: Scale all UV islands uniformly so texture sharpness matches across adjacent surfaces with zero stretching.",
-    "Real-World Scale & Origin: Apply all transforms (Ctrl+A), keep character/prop origins grounded at (0,0,0), and model to real metric scale."
+    {"id": "3D-01", "name": "Zero N-Gons on Deforming/Subdivision Meshes", "rule": "Maintain clean quad edge-flow around joints, bevels, and curved silhouettes; triangulate flat non-deforming surfaces cleanly."},
+    {"id": "3D-02", "name": "Texel Density & UV Padding Discipline", "rule": "Match project texel density budgets (512-1024 px/m for 3rd-person environments; 1024-2048 px/m for 1st-person hero assets). Maintain 8px UV island padding on 1024 maps and 16px on 2048 maps to prevent mipmap seam bleeding."},
+    {"id": "3D-03", "name": "Clean High-to-Low Baking & Hard-Edge Splits", "rule": "Match UV seams to hard smoothing edges and use proper cage offsets during high-to-low normal/AO/curvature bakes to eliminate ray-miss waviness."},
+    {"id": "3D-04", "name": "Real-World Metric Scale & Grounded Origin", "rule": "Apply all object transforms (Ctrl+A -> Scale/Rotation), model to real metric scale, and anchor pivots at (0,0,0) with zero floor clipping."},
+    {"id": "3D-08", "name": "Polygon Budget Discipline", "rule": "Concentrate geometry on the primary silhouette and interactive focal points; keep background props optimized (200-2,000 tris)."}
   ],
-  "lighting_and_atmosphere_laws": [
-    "3-Point & Rim Separation: Separate foreground characters/objects from the background using strong rim/back lighting and value contrast.",
-    "Visual Guidance: Use warm vs. cool color temperature contrast and light pools to naturally guide the player's eye toward objectives without UI clutter.",
-    "Never use flat default grey lighting or blown-out pure white highlights."
+  "pbr_and_lighting_laws": [
+    {"id": "3D-05", "name": "PBR Energy Conservation & Albedo Range", "rule": "Keep dielectric F0 near 0.04, never bake lighting/shadows into PBR Base Color maps, and clamp albedo values between 0.02 (fresh asphalt) and 0.85 (snow) so shaders never clip under HDRI lighting."},
+    {"id": "3D-06", "name": "Silhouette Rim Separation & Color Temperature Contrast", "rule": "Separate foreground focal assets from backgrounds using strong rim/back lighting and warm-vs-cool light temperature contrast."},
+    {"id": "3D-09", "name": "Visual Guidance", "rule": "Use warm vs. cool color temperature contrast and light pools to naturally guide the player's eye toward objectives without UI clutter."},
+    {"id": "3D-10", "name": "No Flat Grey, No Blown Whites", "rule": "Never use flat default grey lighting or blown-out pure white highlights."}
   ],
   "game_feel_and_animation_laws": [
-    "Anticipation -> Action -> Follow-Through: Every attack, jump, or mechanical move requires wind-up frames, fast active frames, and weighted recovery.",
-    "Hit-Stop & Micro-Shake: Add 2 to 4 freeze-frames (hit-stop) and subtle directional camera impulse on heavy impacts so actions feel physical.",
-    "Responsive Input Cancel: Allow players to cancel recovery animations into dodges or movement so controls never feel sluggish."
+    {"id": "3D-07", "name": "Anticipation -> Active -> Follow-Through & Hit-Stop", "rule": "Every action requires wind-up anticipation, fast active frames, 2 to 4 freeze-frames (hit-stop) with directional camera micro-shake on heavy impacts, and responsive input-cancel windows."}
   ],
   "anti_slop_ban_list": [
     "unapplied scale or floating objects clipping through floors",
     "messy boolean n-gon artifacts causing shading pinches",
     "uniform plastic roughness across metal, wood, and skin",
+    "pure 0.0 black or 1.0 white uncalibrated PBR albedo textures",
     "floaty weightless linear character movement without acceleration curves",
     "flat evenly-lit scenes with zero shadow depth or focal contrast"
   ],
-  "law_ids": {
-    "BL-T1": "topology law: no n-gons on deforming meshes",
-    "BL-T2": "topology law: polygon budget",
-    "BL-T3": "topology law: texel density",
-    "BL-T4": "topology law: real scale and origin",
-    "BL-A1": "lighting law: rim separation",
-    "BL-A2": "lighting law: visual guidance",
-    "BL-A3": "lighting law: no flat grey, no blown whites",
-    "BL-G1": "game feel law: anticipation, action, follow-through",
-    "BL-G2": "game feel law: hit-stop and micro-shake",
-    "BL-G3": "game feel law: input cancel"
-  },
   "plan_ban_patterns": [
-    {
-      "regex": "linear\\s+(?:key\\w*|interpolation|movement|motion|f-?curves?)",
-      "problem": "linear, weightless movement"
-    },
-    {
-      "regex": "\\bturn-?table",
-      "problem": "a turntable presented as a shot"
-    },
-    {
-      "regex": "default\\s+(?:gr[ea]y|world|light\\w*|material)",
-      "problem": "default grey lighting or materials"
-    }
+    {"regex": "linear\\s+(?:key\\w*|interpolation|movement|motion|f-?curves?)", "problem": "linear, weightless movement"},
+    {"regex": "\\bturn-?table", "problem": "a turntable presented as a shot"},
+    {"regex": "default\\s+(?:gr[ea]y|world|light\\w*|material)", "problem": "default grey lighting or materials"}
   ],
   "vault": "blender_3d",
   "note": "Frame counts assume 24 fps unless stated. Convert them when the project runs at another rate. Numbers are studio defaults.",
@@ -63,7 +44,11 @@
     "ngon_share_max": 0.05,
     "camera_lens_min_mm": 18,
     "camera_lens_max_mm": 135,
-    "texel_density_ratio_max": 2.5
+    "texel_density_ratio_max": 2.5,
+    "albedo_min": 0.02,
+    "albedo_max": 0.85,
+    "texel_px_per_m_min": 512,
+    "texel_px_per_m_max": 2048
   },
   "rules": [
     {"id": "BL-01", "area": "impact", "rule": "Freeze the attacker and the target for 2 to 4 frames on contact.", "why": "The pause is what tells the eye that something heavy was hit.", "apply": "Hold both poses on the contact frame. Light hit 2 frames, heavy hit 4. Let sparks, dust or camera shake keep moving."},

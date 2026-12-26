@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LAW 1: the Why-Gate.
 
-Every video cut, 3D object and script paragraph needs a human_reason. It is enforced twice:
+Every video cut, main graphic, 3D object, paragraph and page section needs a human_reason. It is enforced twice:
 
     enforce()      before making: raises WhyGateError if the plan is incomplete or a reason is vague
     unexplained()  after making: compares the finished work with the plan, and lists every cut, object
@@ -32,6 +32,9 @@ VAULTS = {
     "video_editing": ROOT / "veteran_vaults" / "video_editing_pro.json",
     "blender_3d": ROOT / "veteran_vaults" / "blender_3d_game.json",
     "viral_script": ROOT / "veteran_vaults" / "viral_script_pro.json",
+    "motion_graphics": ROOT / "veteran_vaults" / "motion_graphics_pro.json",
+    "full_stack_product": ROOT / "veteran_vaults" / "full_stack_product_pro.json",
+    "marketing_persuasion": ROOT / "veteran_vaults" / "marketing_persuasion_pro.json",
 }
 
 
@@ -48,8 +51,18 @@ def load_vault(topic: str) -> dict:
 
 
 def citable(vault: dict) -> set[str]:
-    """Everything an action may cite: the rules and the master laws."""
-    return {r["id"] for r in vault["rules"]} | set(vault.get("law_ids", {}))
+    """Everything an action may cite: every law or rule with an id, wherever it sits in the vault, and the ids in law_ids."""
+    found = set(vault.get("law_ids", {}))
+    stack = list(vault.values())
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            if "id" in item and "rule" in item:
+                found.add(item["id"])
+            stack += item.values()
+        elif isinstance(item, list):
+            stack += item
+    return found
 
 
 def gate_settings() -> dict:
@@ -105,10 +118,13 @@ def review(blueprint: dict, job: dict) -> list[str]:
 
     moves = blueprint["actions"]
     kinds = {m["kind"] for m in moves}
-    if "blender_3d" in topics and "object" not in kinds:
-        problems.append("A 3D blueprint needs an action with kind 'object' for each object in the scene.")
-    if "viral_script" in topics and "paragraph" not in kinds:
-        problems.append("A script blueprint needs an action with kind 'paragraph' for each paragraph.")
+    for topic, kind, what in (("blender_3d", "object", "object in the scene"), ("viral_script", "paragraph", "paragraph"), ("marketing_persuasion", "paragraph", "paragraph"),
+                              ("full_stack_product", "section", "section of the page"), ("motion_graphics", "graphic", "main graphic")):
+        shown_as_video = topic == "marketing_persuasion" and {"video_editing", "motion_graphics", "full_stack_product"} & set(topics)
+        if topic in topics and kind not in kinds and not shown_as_video:
+            problems.append(f"This blueprint needs an action with kind '{kind}' for each {what}.")
+    if re.search(r"\blinear\b", blueprint["specs"].get("easing", ""), re.I):
+        problems.append("specs.easing is linear. Law MG-01 forbids it. Use a curve that arrives fast and settles.")
 
     if len({m["step_id"] for m in moves}) < len(moves):
         problems.append("Every action needs its own step_id.")
@@ -144,6 +160,8 @@ def review(blueprint: dict, job: dict) -> list[str]:
             problems.append(f"{name}: at_seconds is after the end of the piece ({total}s).")
         if move["kind"] == "object" and len(re.sub(r"[*?\[\]]", "", move["object_name"])) < 3:
             problems.append(f"{name}: object_name '{move['object_name']}' is too broad. Name the object, or a real group such as 'Rock*'.")
+        if move["kind"] == "section" and move["selector"].strip().lower() in {"*", "html", "body", "main", "div", "section", "#root", "#app", "#__next"}:
+            problems.append(f"{name}: selector '{move['selector']}' is too broad. Point at one section, such as '#pricing'.")
     for topic, ids in rules.items():
         if len(cited & ids) < gate["min_rules_cited_per_topic"]:
             problems.append(f"Use at least {gate['min_rules_cited_per_topic']} different {topic} rules or laws across the actions (found {len(cited & ids)}).")
@@ -187,7 +205,12 @@ def unexplained(report: dict, blueprint: dict) -> list[str]:
                  if not any(fnmatchcase(n, pattern) for n in [o["name"], *o["groups"]] for pattern in names)]
         found += [f"The planned object '{pattern}' is not in the scene. Add it, or take it out of the blueprint." for pattern in dict.fromkeys(names)
                   if not any(fnmatchcase(n, pattern) for o in report.get("objects", []) for n in [o["name"], *o["groups"]])]
-    elif report["kind"] == "script":
+    elif report["kind"] == "web":
+        found = [f"The section '{s['name']}' (\"{s['text'][:40]}\") has no human_reason. {remedy}" for s in report["sections"] if not s["planned"]]
+        met = {q for s in report["sections"] for q in s["planned"]}
+        found += [f"The planned section '{m['selector']}' is not a section on the page. Check the selector, or take it out of the blueprint."
+                  for m in moves if m["kind"] == "section" and m["selector"] not in met]
+    elif report["kind"] in {"script", "copy"}:
         planned = {m["paragraph"] for m in moves if m["kind"] == "paragraph"}
         found = [f"Paragraph {i} (\"{text[:50]}\") has no human_reason. {remedy}" for i, text in enumerate(report["paragraphs"], 1) if i not in planned]
         absent = sorted(planned - set(range(1, len(report["paragraphs"]) + 1)))

@@ -111,13 +111,16 @@ def waveform(path: Path, info: dict, out: Path) -> tuple[Path | None, int]:
 
 
 def analyse(path: str | Path, target_seconds: float | None = None, holds: list | None = None,
-            silent_ok: bool = False, aspect: str | None = None, out_dir: str | Path | None = None) -> dict:
+            silent_ok: bool = False, aspect: str | None = None, out_dir: str | Path | None = None,
+            loudness_target: float | None = None) -> dict:
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
         raise SandboxUnavailable("ffmpeg and ffprobe are not installed. Install ffmpeg, then submit again.")
     path = Path(path)
     out = Path(out_dir or tempfile.mkdtemp(prefix="studio_video_"))
     out.mkdir(parents=True, exist_ok=True)
     lim = json.loads(VAULT.read_text(encoding="utf-8"))["limits"]
+    if loudness_target is not None:
+        lim["loudness_target_lufs"] = loudness_target
     holds = holds or []
     info = probe(path)
     total = info["seconds"]

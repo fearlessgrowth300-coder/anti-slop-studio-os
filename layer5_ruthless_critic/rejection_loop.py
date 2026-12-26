@@ -91,7 +91,8 @@ def backend() -> str | None:
 # ------------------------------------------------------------- what the critic sees
 
 SHOWN_MEASUREMENTS = ("kind", "seconds", "words", "words_per_minute", "drop_offs", "warnings", "width", "height", "fps", "cuts", "shot_lengths", "freezes",
-                      "audio", "frame_range", "lights", "camera", "motion")
+                      "audio", "frame_range", "lights", "camera", "motion", "places", "we_words", "you_words", "asks", "claims_to_confirm", "title", "fonts", "text_sizes_px",
+                      "first_screen_buttons", "layout_shift")
 
 
 def cold_packet(messages: list[str], blueprint: dict, report: dict, draft_text: str | None) -> str:
@@ -105,10 +106,12 @@ def cold_packet(messages: list[str], blueprint: dict, report: dict, draft_text: 
              f"<VIEWER>\n{json.dumps(viewer, ensure_ascii=False, indent=1)}\n</VIEWER>",
              f"<SANDBOX_REPORT>\n{json.dumps(measured, ensure_ascii=False, indent=1)}\n</SANDBOX_REPORT>"]
     if draft_text is not None:
-        timed = "\n".join(f"[{line['start']}s] {line['text']}" for line in report.get("lines", []))
-        parts.append(f"<DRAFT>\n{timed or draft_text}\n</DRAFT>")
+        numbered = "\n".join(f"[P{line['paragraph']} {line['start']}s] {line['text']}" for line in report.get("lines", []))
+        if not numbered:
+            numbered = "\n\n".join(f"[P{i}] {p}" for i, p in enumerate(report.get("paragraphs", []), 1))
+        parts.append(f"<DRAFT>\n{numbered or draft_text}\n</DRAFT>")
     else:
-        parts.append("<DRAFT>\nSee the attached images. " + report.get("image_guide", "") + "\n</DRAFT>")
+        parts.append("<DRAFT>\nSee the attached images. " + report.get("image_guide", "") + (f"\n\nThe words on the page:\n{report['visible_text'][:8000]}" if report.get("visible_text") else "") + "\n</DRAFT>")
     return "\n\n".join(parts)
 
 

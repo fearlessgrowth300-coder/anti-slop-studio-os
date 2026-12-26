@@ -1,0 +1,55 @@
+{
+  "vault_id": "VAULT-WEB-100",
+  "vault_name": "Master Web Design, UX Hierarchy & Full-Stack Engineering Vault",
+  "core_philosophy": "Great software feels inevitable: clear visual hierarchy, generous whitespace, zero generic template aesthetics, and bulletproof state handling.",
+  "design_and_ux_laws": [
+    {"id": "WEB-01", "name": "Typographic Discipline & Modular Scale", "rule": "Use max 2 font families (1 display/heading, 1 neutral body, optional monospace for code). Enforce a fixed modular scale (1.25 Major Third or 1.333 Perfect Fourth), 16px minimum body size, 1.5-1.7x body line-height, and 60-80 character max line measure."},
+    {"id": "WEB-02", "name": "Contrast & Functional Color Restraint", "rule": "Enforce >= 4.5:1 WCAG AA contrast on all text. Build around 90% neutral surface/text tones, 1 primary brand color, and 1 high-contrast semantic accent reserved strictly for primary CTAs."},
+    {"id": "WEB-03", "name": "Intentional Whitespace & Scanning Flow", "rule": "Align marketing hero sections to Z-pattern scanning and content-heavy dashboards to F-pattern scanning. Use generous negative space to group related controls (Gestalt proximity) instead of wrapping every element in heavy borders."},
+    {"id": "WEB-04", "name": "Above-the-Fold Value & Frictionless Action", "rule": "The initial viewport must communicate who it is for, the concrete outcome, visual proof, and one unmistakable CTA within 3 seconds without bloated carousels or pop-up traps."}
+  ],
+  "engineering_architecture_laws": [
+    {"id": "ENG-01", "name": "Architecture & Data Contracts Before UI Code", "rule": "Define state models, API schemas, edge cases, and failure modes before writing frontend components."},
+    {"id": "ENG-02", "name": "Zero Happy-Path-Only Code", "rule": "Every async fetch, form submission, and database mutation must implement loading skeletons, empty states, input validation, and actionable user error recovery—never silent catch blocks or fake placeholder data."},
+    {"id": "ENG-03", "name": "Performance & Mobile-First Responsiveness", "rule": "Design for 375px mobile viewports first, avoid layout shifts (CLS), lazy-load heavy media, and keep bundle dependencies minimal."}
+  ],
+  "anti_slop_ban_list": [
+    "generic purple-to-blue SaaS gradients on dark backgrounds",
+    "floating 3-card feature grids filled with emojis and buzzwords",
+    "lorem ipsum or hardcoded fake metrics in production builds",
+    "unhandled promise rejections or console.log error swallowing",
+    "more than 3 font families or arbitrary unscaled pixel sizes"
+  ],
+  "plan_ban_patterns": [
+    {"regex": "(?:purple|violet|indigo)[- ]*(?:to|and|/|→|->)[- ]*(?:blue|cyan|pink)|(?:purple|violet)\\s+gradient", "problem": "purple-to-blue gradient"},
+    {"regex": "lorem ipsum", "problem": "lorem ipsum"},
+    {"regex": "(?:three|3)[- ](?:card|column)s?\\s+(?:feature|grid)|(?:feature|icon)s?\\s+grid\\s+(?:with|of)\\s+(?:emoji|three|3)", "problem": "the generic 3-card feature grid"},
+    {"regex": "\\b(?:carousel|pop-?up|hero slider)", "problem": "carousels and pop-up traps"},
+    {"regex": "(?:fake|placeholder|dummy|sample)\\s+(?:metrics?|numbers?|testimonials?|logos?|reviews?)", "problem": "fake metrics or testimonials"}
+  ],
+  "vault": "full_stack_product",
+  "note": "Checked in a real browser at 375 px and 1440 px. Numbers are studio defaults, except the contrast ratio, which comes from WCAG.",
+  "limits": {
+    "contrast_min": 4.5,
+    "body_font_min_px": 16,
+    "font_families_max": 2,
+    "font_families_hard_max": 3,
+    "font_sizes_max": 8,
+    "line_height_min": 1.4,
+    "line_chars_max": 85,
+    "layout_shift_warn": 0.1,
+    "layout_shift_max": 0.25,
+    "tap_target_min_px": 24
+  },
+  "rules": [
+    {"id": "WEB-05", "area": "specificity", "rule": "Write the headline so it would be false for a competitor.", "why": "A line that fits any product tells the visitor nothing about this one.", "apply": "Swap in a rival's name. If the headline still works, rewrite it."},
+    {"id": "WEB-06", "area": "proof", "rule": "Show the real thing before describing it.", "why": "People trust what they can see working.", "apply": "Put a real screenshot, a live demo or a real result in the first screen. Label anything that is only an example."},
+    {"id": "WEB-07", "area": "accessibility", "rule": "Make it work with a keyboard and a screen reader.", "why": "Some visitors have no mouse and can't see the layout.", "apply": "One h1, real buttons and links, a label for every field, alt text on images that carry meaning, visible focus."},
+    {"id": "ENG-04", "area": "security", "rule": "Check every input on the server and keep secrets out of the browser.", "why": "Anything sent to the browser can be read and changed.", "apply": "Validate again on the server, use parameterised queries, and keep keys in server-side settings."}
+  ],
+  "final_checks": [
+    "At 375 px, is anything cut off or scrolling sideways?",
+    "With the network cut, does the visitor learn what to do?",
+    "Cover the logo: could this page belong to anybody else?"
+  ]
+}

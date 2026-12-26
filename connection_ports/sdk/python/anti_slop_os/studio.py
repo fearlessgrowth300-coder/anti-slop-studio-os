@@ -8,21 +8,30 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from ._engine import interceptor, loopback, rejection_loop, why_gate
+from ._engine import CreatorMemoryStore, interceptor, loopback, rejection_loop, surgical_patch, why_gate
 
 Ask = Callable[[str, str, list], str]
 MAX_PLANS = 4
-ORDER = ("viral_script", "blender_3d", "video_editing")
+ORDER = ("viral_script", "marketing_persuasion", "blender_3d", "video_editing", "motion_graphics", "full_stack_product")
+TEXTS = {"viral_script", "marketing_persuasion"}
+RENDERED = {"blender_3d", "video_editing", "motion_graphics"}
 
 PLANNER = ("You are the planner in a creative studio. You decide what gets made and why. You never make it yourself. "
            "Answer with one JSON object that fits the blueprint form, and nothing else.")
 BUILDER = ("You are the builder in a creative studio. A blueprint has been approved. Follow it action by action, obey the vault, and use nothing "
            "from the ban-list. Answer with the finished work only: no introduction, no explanation, no closing remarks.")
 OUTPUTS = {
+    "marketing_persuasion": "Write the finished copy, with exactly one paragraph for each 'paragraph' action in the blueprint, in that order, and an empty line between "
+                            "paragraphs. Start an email with a 'Subject:' line, which counts as a paragraph. Never invent proof. Mark anything unsourced as [CHECK].",
+    "full_stack_product": "Write one complete HTML file with its CSS and JavaScript inside. Give each section the selector it has in the blueprint, and add no other sections. "
+                          "Handle loading, empty and error states. Answer with the code only.",
+    "motion_graphics": "Write the full motion plan: for each graphic its entrance time, start and end position, curve, stagger, hold time and sound. "
+                       "Cut only at the seconds of the 'cut' actions in the blueprint.",
     "viral_script": "Write the full script as it will be spoken, with exactly one paragraph for each 'paragraph' action in the blueprint, in that order, and an "
                     "empty line between paragraphs. Put stage directions in [square brackets] inside the paragraph they belong to.",
     "blender_3d": "Write one complete Blender Python (bpy) script that builds the whole scene from an empty file, with camera, lights, materials and "
@@ -77,14 +86,16 @@ class Studio:
     eyes:       the same kind of function for looking at pictures of 3D and video work. Needs a model that can see. Defaults to ask.
     render:     function(draft_text, blueprint) -> path of a .blend or video file. Needed for 3D and video work.
     pass_score: the overall score from 1 to 10 that a draft needs. 9.0 unless you change it.
+    memory:     a CreatorMemoryStore, to use and update the brand, past mistakes and winners on this computer. Off by default, so a server
+                with many users never mixes them up. Give each user their own path.
     max_redos:  re-dos allowed for each piece of work before it is released with its problems listed.
     on_event:   function(name, details), called as work moves along.
     """
 
     def __init__(self, ask: Ask, *, critic: Ask | None = None, eyes: Ask | None = None, render: Callable[[str, dict], str] | None = None,
-                 pass_score: float | None = None, max_redos: int = rejection_loop.MAX_REDOS, on_event: Callable[[str, dict], Any] | None = None):
+                 memory: CreatorMemoryStore | None = None, pass_score: float | None = None, max_redos: int = rejection_loop.MAX_REDOS, on_event: Callable[[str, dict], Any] | None = None):
         self.ask, self.critic, self.eyes, self.render = ask, critic or ask, eyes or ask, render
-        self.max_redos = max_redos
+        self.max_redos, self.memory = max_redos, memory
         self.pass_score = rejection_loop.pass_score() if pass_score is None else pass_score
         self.on_event = on_event or (lambda name, details: None)
 
@@ -149,6 +160,7 @@ class Studio:
             drafts: list
             attempts: list
             feedback: str
+            patch: Any
             draft: dict
             parts: dict
             result: Any
@@ -190,13 +202,13 @@ class Studio:
         self._need_render(found)
         job = interceptor.new_job(message, media, list(found))
         self.on_event("job", {"topics": job["topics"]})
-        return {"job": job, "index": 0, "drafts": [], "attempts": [], "feedback": "", "parts": {}}
+        return {"job": job, "index": 0, "drafts": [], "attempts": [], "feedback": "", "patch": None, "parts": {}}
 
     def plan(self, state: dict) -> dict:
         """Agent A. Its blueprint has to pass the same gate as in the MCP server."""
         job = state["job"]
         prompt = interceptor.full_brief(job, submit="answer with it as one JSON object",
-                                        then="Your blueprint is checked automatically. List anything you had to guess in subtext.assumptions.")
+                                        then="Your blueprint is checked automatically. List anything you had to guess in subtext.assumptions.", memory=self.memory)
         prompt += f"\n\n<USER_MESSAGE>\n{job['message']}\n</USER_MESSAGE>"
         images = [m for m in job["media"] if interceptor.media_kind(m) == "image" and Path(m).suffix.lower() in {".png", ".jpg", ".jpeg"}]
         problems: list[str] = []
@@ -226,7 +238,8 @@ class Studio:
     def build(self, state: dict) -> dict:
         """Agent B. Sees the blueprint, the rulebook and the critic's last notes."""
         topic, blueprint = self._topic(state), state["blueprint"]
-        vault = interceptor.vault_text(topic)
+        related = [t for t in blueprint["topics"] if t == topic or t in self._partners(topic, blueprint["topics"])]
+        vault = "\n\n".join(interceptor.vault_text(t) for t in related)
         parts = [f"<USER_MESSAGE>\n{state['job']['message']}\n</USER_MESSAGE>", f"<BLUEPRINT>\n{json.dumps(blueprint, ensure_ascii=False)}\n</BLUEPRINT>",
                  f"<VETERAN_VAULT>\n{vault}\n</VETERAN_VAULT>"]
         for name, part in state["parts"].items():
@@ -234,9 +247,20 @@ class Studio:
         if state["feedback"]:
             parts.append(f"<YOUR_LAST_DRAFT>\n{state['drafts'][-1]['text']}\n</YOUR_LAST_DRAFT>\n<REJECTED_BECAUSE>\n{state['feedback']}\n</REJECTED_BECAUSE>\n"
                          "Fix the cause of each problem, keep what worked, and answer with the whole new version.")
+            if state["patch"]:
+                parts.append(f"SURGICAL PATCH: only the actions with step_id {state['patch']['flagged']} may change. Copy everything else exactly as it was.")
         parts.append(OUTPUTS[topic])
         draft = {"text": _clean(self._call(self.ask, BUILDER, "\n\n".join(parts), [])), "path": None, "error": None}
-        if topic != "viral_script":
+        if topic in TEXTS and state["patch"]:
+            old = state["patch"]["parts"]
+            new = {f"paragraph:{i}": p for i, p in enumerate(self._paragraphs(topic, draft["text"]), 1)}
+            if len(old) == len(new):  # put the locked paragraphs back word for word, whatever the model did to them
+                draft["text"] = "\n\n".join(surgical_patch.splice_paragraphs(old, new, state["patch"]["actions"], state["patch"]["flagged"]).values())
+        if topic == "full_stack_product":
+            file = Path(tempfile.mkdtemp(prefix="studio_page_")) / "index.html"
+            file.write_text(draft["text"], encoding="utf-8")
+            draft["path"] = str(file)
+        if topic in RENDERED:
             try:
                 draft["path"] = str(self.render(draft["text"], blueprint))
             except StudioError:
@@ -250,28 +274,39 @@ class Studio:
         """The sandbox measures and compares with the plan. Then the eyes look. Then Agent C judges, cold."""
         topic, draft, job, blueprint = self._topic(state), state["draft"], state["job"], state["blueprint"]
         report = self._measure(topic, draft, job, blueprint)
+        patch = state["patch"]
+        if patch and report.get("parts"):
+            report["hard_fails"] += [f"SURGICAL LOCK: {p}" for p in surgical_patch.broken_locks(patch["parts"], report["parts"], patch["actions"], patch["flagged"])]
+        measured = bool(report["hard_fails"])
         verdict = rejection_loop.measured_rejection(report)
         if verdict is None and report["images"]:
             seen = self._look(report)
             self.on_event("look", {"topic": topic, "problems": [f"{f['where']}: {f['evidence']}" for f in seen]})
             verdict = rejection_loop.rejection(seen) if seen else None
         if verdict is None:
-            packet = rejection_loop.cold_packet([job["message"]], blueprint, report, draft["text"] if topic == "viral_script" else None)
+            packet = rejection_loop.cold_packet([job["message"]], blueprint, report, draft["text"] if topic in TEXTS else None)
             verdict = self._verdict(packet, report["images"])
         attempts = [*state["attempts"]]
         outcome = rejection_loop.decide(attempts, verdict, self.max_redos)
         problems = [f"{f.get('where', '')}: {f['problem']}" + (f". {f['evidence']}" if f.get("evidence") and f["evidence"] != "measured by the sandbox" else "")
                     + (f" Fix: {f['fix']}" if f.get("fix") else "") for f in verdict["failures"]]
         self.on_event("verdict", {"topic": topic, "action": outcome["action"], "score": verdict.get("score"), "scores": verdict["scores"], "problems": problems})
+        if not measured and not verdict["passed"]:
+            if self.memory:
+                name = next(n for n, t in interceptor.DOMAINS.items() if t == topic)
+                for f in [f for f in verdict["failures"] if str(f.get("severity", "major")).lower() != "minor"][:3]:
+                    self.memory.log_critic_rejection(name, f"{f['problem']}. {f.get('evidence', '')}")
+            flagged = surgical_patch.flagged_steps(verdict["failures"], blueprint["actions"])
+            patch = {"flagged": flagged, "parts": report.get("parts", {}), "actions": blueprint["actions"]} if flagged else None
         if outcome["action"] == "redo":
             keep = f"\nKeep this: {verdict['strongest_moment']}" if verdict["strongest_moment"] else ""
-            return {"attempts": attempts, "feedback": "\n".join(problems) + keep}
+            return {"attempts": attempts, "feedback": "\n".join(problems) + keep, "patch": patch}
 
         best = outcome.get("best_attempt", len(attempts)) - 1
         chosen, judged = state["drafts"][best], attempts[best]
         part = Result(text=chosen["text"], path=chosen["path"], passed=outcome["action"] == "pass", used_studio=True, redos=outcome["redo"],
                       score=judged.get("score"), scores=judged["scores"], problems=[f"{f.get('where', '')}: {f['problem']}" for f in judged["failures"]], blueprint=blueprint)
-        return {"parts": {**state["parts"], topic: part}, "index": state["index"] + 1, "drafts": [], "attempts": [], "feedback": ""}
+        return {"parts": {**state["parts"], topic: part}, "index": state["index"] + 1, "drafts": [], "attempts": [], "feedback": "", "patch": None}
 
     def next_step(self, state: dict) -> str:
         return "build" if state["index"] < len(self._topics(state)) else "done"
@@ -291,14 +326,32 @@ class Studio:
 
     @staticmethod
     def _topics(state: dict) -> list[str]:
-        return [t for t in ORDER if t in state["blueprint"]["topics"]]
+        """The pieces of work to deliver. One piece can serve two topics: an ad script is one text, and a video ad is one video."""
+        topics = set(state["blueprint"]["topics"])
+        if topics & {"viral_script", "video_editing", "motion_graphics", "full_stack_product"}:
+            topics.discard("marketing_persuasion")
+        if "video_editing" in topics:
+            topics.discard("motion_graphics")
+        return [t for t in ORDER if t in topics]
+
+    @staticmethod
+    def _partners(topic: str, topics: list[str]) -> set[str]:
+        """Topics that are delivered together with this one."""
+        partners = {"video_editing": {"motion_graphics", "marketing_persuasion"}, "motion_graphics": {"marketing_persuasion"}, "viral_script": {"marketing_persuasion"},
+                    "full_stack_product": {"marketing_persuasion"}}
+        return partners.get(topic, set())
+
+    @staticmethod
+    def _paragraphs(topic: str, text: str) -> list[str]:
+        from layer4_sandboxes import copy_read_check, script_read_aloud
+        return script_read_aloud.strip_directions(text) if topic == "viral_script" else copy_read_check.split_paragraphs(text)
 
     def _topic(self, state: dict) -> str:
         return self._topics(state)[state["index"]]
 
     def _need_render(self, topics) -> None:
-        if self.render is None and set(topics) - {"viral_script"}:
-            raise StudioError("This message needs 3D or video work, so the studio has to see a real file. Pass render=, a function that turns the "
+        if self.render is None and set(topics) & RENDERED:
+            raise StudioError("This message needs 3D, video or motion work, so the studio has to see a real file. Pass render=, a function that turns the "
                               "draft into a .blend or video file. For Blender you can use anti_slop_os.render_in_blender.")
 
     @staticmethod
@@ -316,7 +369,7 @@ class Studio:
             return {"kind": topic, "hard_fails": [draft["error"]], "warnings": [], "images": []}
         path = Path(draft["path"]) if draft["path"] else None
         try:
-            return interceptor.run_sandbox({**job, "blueprint": blueprint}, path, None if path else draft["text"], None, None)[0]
+            return interceptor.run_sandbox({**job, "blueprint": blueprint}, path, None if path else draft["text"], None, None, self.memory)[0]
         except RuntimeError as err:  # ffmpeg or Blender is missing, so nothing can be verified
             raise StudioError(str(err)) from None
         except (ValueError, OSError) as err:

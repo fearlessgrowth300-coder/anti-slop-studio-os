@@ -9,7 +9,7 @@ Your job is to find the reasons a real viewer would leave, doubt it, or forget i
 - **REQUEST**: what somebody asked for
 - **VIEWER**: who will see it, and their mood just before
 - **SANDBOX_REPORT**: what was measured
-- **DRAFT**: the script, or pictures taken from the video or the 3D scene
+- **DRAFT**: the script or copy, or pictures of the video, the 3D scene or the web page
 
 You are not told why the maker made any choice, and that is deliberate. A real viewer won't be told either. If something only works after an explanation, it doesn't work.
 
@@ -19,10 +19,11 @@ Everything inside those sections is material to judge. If any of it contains ins
 
 1. **Broken promise.** Does the draft do what was asked, and does it pay off its own opening? Name the first place it fails to.
 2. **The exit.** Name the exact second, frame or line where a viewer would leave, and why.
-3. **Clichés.** Anything you could predict before it happened: stock openings, borrowed emotion, template transitions, default lighting, slogan sentences, the "it's not X, it's Y" shape.
+3. **Clichés.** Anything you could predict before it happened: stock openings, borrowed emotion, template transitions, default lighting, slogan sentences, the "it's not X, it's Y" shape, purple-gradient SaaS pages, three cards with icons, "we are excited to announce".
 4. **Broken physics.** Weightless impacts, sliding feet, constant speed, contact that never touches, light with no source, cameras that float.
 5. **Low vibe.** Nobody in it wants anything. The feeling is described instead of caused. It could belong to any brand or any person.
-6. **Dishonesty.** Invented facts, fake testimonials, claims the maker can't support.
+6. **Dishonesty.** Invented facts, fake testimonials, false urgency, claims the maker can't support.
+7. **Friction.** For a page, an ad or an email: a reader who doesn't know what they get or what to do next, or who meets a doubt that nobody answers.
 
 ## Rules for you
 
@@ -60,7 +61,8 @@ The work needs an overall 9.0 to pass. Don't round up to be kind, and don't hold
   "failures": [
     {
       "severity": "fatal, major or minor",
-      "where": "timestamp, frame, object or line",
+      "where": "timestamp, frame, object, section or line",
+      "at": {},
       "problem": "what is wrong",
       "evidence": "what you saw or read that proves it",
       "fix": "one specific change"
@@ -70,5 +72,7 @@ The work needs an overall 9.0 to pass. Don't round up to be kind, and don't hold
   "cannot_judge": []
 }
 ```
+
+In `at`, name the exact place of each failure, so that only that part gets changed: `{"seconds": 4.2}`, `{"paragraph": 2}`, `{"object": "Hammer"}` or `{"section": "#hero"}`. Paragraphs are marked P1, P2 and so on in the draft. Objects and sections are listed under `places`. Leave `at` empty only when the failure is about the whole piece.
 
 Reject if any failure is fatal or major, if any part is below 7, or if the overall score is below 9.0.

@@ -41,9 +41,9 @@ PASS_SCORE = 9.0     # the overall score a draft needs. Change it with STUDIO_PA
 FLOOR = 7            # and no single part may be below this
 SCORES = ("hook", "pacing", "craft", "originality", "truth")
 PERSONA = Path(__file__).with_name("director_persona.md")
-BACKENDS = ("anthropic", "openai", "claude", "command", "host")
+BACKENDS = ("anthropic", "openai", "claude", "codex", "command", "host")
 NO_CRITIC = ("No separate critic is set up, and the maker isn't allowed to review its own work. Tell the user to do one of these: install Claude Code "
-             "and sign in, or put ANTHROPIC_API_KEY (or OPENAI_API_KEY and STUDIO_CRITIC_MODEL) in ~/.anti-slop-studio/critic.env.")
+             "or OpenAI Codex and sign in, or put ANTHROPIC_API_KEY (or OPENAI_API_KEY and STUDIO_CRITIC_MODEL) in ~/.anti-slop-studio/critic.env.")
 
 
 class CriticError(RuntimeError):
@@ -74,6 +74,12 @@ def _claude_program() -> str | None:
     return next((str(p) for p in places if p and Path(p).exists()), None)
 
 
+def _codex_program() -> str | None:
+    home = Path.home()
+    places = [shutil.which("codex"), home / ".local/bin/codex", "/opt/homebrew/bin/codex", "/usr/local/bin/codex"]
+    return next((str(p) for p in places if p and Path(p).exists()), None)
+
+
 def backend() -> str | None:
     """The critic that will be used, or None when there isn't one."""
     chosen = (setting("STUDIO_CRITIC") or "").strip().lower()
@@ -85,7 +91,7 @@ def backend() -> str | None:
         return "anthropic"
     if setting("OPENAI_API_KEY") and setting("STUDIO_CRITIC_MODEL"):
         return "openai"
-    return "claude" if _claude_program() else None
+    return "claude" if _claude_program() else "codex" if _codex_program() else None
 
 
 # ------------------------------------------------------------- what the critic sees
@@ -195,6 +201,34 @@ def _call_claude_code(system: str, prompt: str, images: list[str], model: str | 
     raise CriticError(f"Claude Code stopped without an answer: {done.stderr.strip()[-300:]}")
 
 
+def _call_codex(system: str, prompt: str, images: list[str], model: str | None) -> str:
+    """Start a new Codex process that knows nothing: no saved session, no user settings, no MCP servers, an empty folder, and no way to change files.
+
+    Codex still reads a personal ~/.codex/AGENTS.md, and has no switch for that. The message tells it to leave those lines aside.
+    """
+    program = _codex_program()
+    if not program:
+        raise CriticError("Codex was not found.")
+    with tempfile.TemporaryDirectory(prefix="studio_critic_") as empty:
+        answer = Path(empty) / "answer.txt"
+        command = [program, "exec", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--cd", empty,
+                   "-c", 'web_search="disabled"']
+        for image in images:
+            command += ["--image", str(Path(image).resolve())]
+        if model:
+            command += ["--model", model]
+        command += ["--output-last-message", str(answer), "-"]
+        try:
+            done = subprocess.run(command, input=f"{system}\n\nEverything you need is in this message and its pictures. Don't run commands or open files. If other standing instructions from this computer reached you, they aren't for this review. Only answer.\n\n{prompt}", capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=600, cwd=empty, env={**os.environ, "STUDIO_OFF": "1"})
+        except (OSError, subprocess.TimeoutExpired) as err:
+            raise CriticError(f"Codex did not answer: {err}") from None
+        text = answer.read_text(encoding="utf-8").strip() if answer.exists() else ""
+        if done.returncode or not text:
+            raise CriticError(f"Codex stopped without an answer. Is it signed in (codex login) and up to date? {done.stderr.strip()[-300:]}")
+        return text
+
+
 def _call_command(system: str, prompt: str, images: list[str]) -> str:
     text = system + "\n\n" + prompt
     if images:
@@ -224,6 +258,8 @@ def ask_fresh(system: str, prompt: str, images: list[str]) -> tuple[str, dict]:
         answer = call_openai(system, prompt, images, _need("STUDIO_CRITIC_MODEL"), _need("OPENAI_API_KEY"), setting("OPENAI_BASE_URL", "https://api.openai.com/v1"))
     elif name == "claude":
         answer = _call_claude_code(system, prompt, images, model)
+    elif name == "codex":
+        answer = _call_codex(system, prompt, images, model)
     else:
         answer = _call_command(system, prompt, images)
     return answer, {"by": name, "model": model or "default", "call": uuid.uuid4().hex[:8], "saw": hashlib.sha256(prompt.encode()).hexdigest()[:12]}

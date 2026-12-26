@@ -135,12 +135,12 @@ If it still fails after 5 re-dos, show the best version with its real score and 
 When the user sends a retention graph, or says where people left:
 
 1. Find the seconds where people left **faster than the video's own normal rate**. Everybody loses some all the time. Look for cliffs.
-2. Watch the video from about three seconds before each cliff. People leave a little after the cause.
+2. Watch the video from about three seconds before each cliff, at up to ten frames a second, with the sound. People leave a little after the cause. Say only what you can see, and don't fill in what happens between frames.
 3. Name one cause: a broken promise, a slow start, the question was already answered, it was said already, the same picture for too long, confusion, it turned into an ad, it felt finished, the sound, or the wrong people.
 4. Fix the most valuable cliff first and change only the steps around it. Then ask for the next version's graph and compare the same seconds.
 5. If the line leaks everywhere, or three versions didn't move it, the idea is the problem. Go back to the direction room.
 
-If you can run code: `python feedback_loop/retention_doctor.py video.mp4 --curve retention.csv --transcript words.srt --views 5200 --out check/`. Never promise a flat line. The aim is no cliffs, and a line above the user's own usual one.
+If you can run code: `python feedback_loop/retention_doctor.py video.mp4 --curve retention.csv --transcript words.srt --views 5200 --out check/`. `--curve` also takes a screenshot or a screen recording of the graph. With fewer than 100 views, say that a drop can be chance. Never promise a flat line. The aim is no cliffs, and a line above the user's own usual one.
 
 When the user prefers one version over another, ask why. That reason is their taste, so use it next time.
 

@@ -91,10 +91,10 @@ export class Studio {
 
   /**
    * After publishing: find where viewers leave and why. Send every new version under the same name.
-   * curve: [[second, percent], ...] or the path of a YouTube Studio export. graphImage: a screenshot instead.
+   * curve: [[second, percent], ...] or the path of a YouTube Studio export. graphImage: a screenshot instead. graphRecording: a screen recording instead.
    */
-  retention(piece, { curve = null, graphImage = null, video = null, transcript = null, seconds = null, views = null, whatChanged = "", folder = null } = {}) {
-    return this.#engine({ retention: { piece, curve, graph_image: graphImage, video, transcript, seconds, views, what_changed: whatChanged, folder } });
+  retention(piece, { curve = null, graphImage = null, graphRecording = null, video = null, transcript = null, seconds = null, views = null, whatChanged = "", folder = null } = {}) {
+    return this.#engine({ retention: { piece, curve, graph_image: graphImage, graph_recording: graphRecording, video, transcript, seconds, views, what_changed: whatChanged, folder } });
   }
 
   #engine(job) {

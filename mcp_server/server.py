@@ -201,14 +201,15 @@ def serve() -> None:
         return json.dumps(result, indent=1)
 
     @server.tool()
-    def retention_doctor(piece: str, curve: list[list[float]] | None = None, curve_file: str | None = None, graph_image: str | None = None, video: str | None = None,
+    def retention_doctor(piece: str, curve: list[list[float]] | None = None, curve_file: str | None = None, graph_image: str | None = None, graph_recording: str | None = None, video: str | None = None,
                          transcript: str | None = None, seconds: float | None = None, views: int | None = None, what_changed: str = "") -> list:
         """After publishing: send the audience retention graph back. It finds the seconds where people leave faster than normal, watches the video
         there, names the cause, and opens a re-do of only those steps. Send the next version's graph under the same piece name to see whether it worked.
-        Pass the graph once: curve as [[second, percent still watching], ...], curve_file (a YouTube Studio .csv export), or graph_image (a screenshot).
+        Pass the graph once: curve as [[second, percent still watching], ...], curve_file (a YouTube Studio .csv export), graph_image (a screenshot),
+        or graph_recording (a screen recording of the statistics page).
         video: the published file. transcript: an .srt, .vtt or .txt file. seconds: the length, if there is no video. Never make up points."""
         if "retention" not in running:
-            running["retention"] = pool.submit(studio.retention_doctor, piece=piece, curve=curve if curve is not None else curve_file, graph_image=graph_image, video=video,
+            running["retention"] = pool.submit(studio.retention_doctor, piece=piece, curve=curve if curve is not None else curve_file, graph_image=graph_image, graph_recording=graph_recording, video=video,
                                                transcript=transcript, seconds=seconds, views=views, what_changed=what_changed)
         return collect("retention", "NO DIAGNOSIS")
 

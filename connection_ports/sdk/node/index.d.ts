@@ -47,5 +47,5 @@ export class Studio {
   static openai(options: Options & { model: string; criticModel?: string; apiKey?: string; baseUrl?: string }): Studio;
   static local(options: Options & { model: string; criticModel?: string; baseUrl?: string }): Studio;
   run(message: string, options?: { media?: string[]; topics?: Topic[] | null }): Promise<Result>;
-  retention(piece: string, options: { curve?: [number, number][] | string; graphImage?: string; video?: string; transcript?: string; seconds?: number; views?: number; whatChanged?: string; folder?: string }): Promise<Retention>;
+  retention(piece: string, options: { curve?: [number, number][] | string; graphImage?: string; graphRecording?: string; video?: string; transcript?: string; seconds?: number; views?: number; whatChanged?: string; folder?: string }): Promise<Retention>;
 }

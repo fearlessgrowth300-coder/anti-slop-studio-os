@@ -133,6 +133,18 @@ def _decision_text(d: dict) -> str:
             + (f"\n   See {', '.join(d['evidence'])}" if d["evidence"] else ""))
 
 
+FITS = {"transcript": {"viral_script", "video_editing", "marketing_persuasion"}, "video": {"video_editing", "motion_graphics", "marketing_persuasion"}, "blender": {"blender_3d"},
+        "page": {"full_stack_product", "marketing_persuasion"}}
+
+
+def _own_text(item: dict) -> str:
+    text = f"{item['name']} ({item['pieces']} pieces): " + " ".join(item["lessons"][:6])
+    for which in ("best", "weakest"):
+        for piece in item.get(which, [])[:2]:
+            text += f"\n   {which}, {piece['piece']}: " + ", ".join(f"{k} {v:g}" for k, v in piece.items() if k != "piece")
+    return text
+
+
 def brief(topics: list[str], message: str = "") -> str:
     """Everything gate 2 adds for judgement: the playbooks, the evidence that belongs to them and the cases that fit this request."""
     parts = []
@@ -151,7 +163,7 @@ def brief(topics: list[str], message: str = "") -> str:
         hits = [m for m in ask(message or "scene light material", topics, 60) if m["kind"] == "blender feature"][:6]
         parts.append("## BLENDER FEATURES THAT MAY FIT (ask look_up_experience for others)\n" + "\n".join(
             f"{m['need']}: {m['reach_for']}. {m['why']}. Instead of: {m['instead_of']}. Watch out: {m['watch_out']}. Code: {m['bpy']}" for m in hits))
-    own = [f"{item['name']} ({item['pieces']} pieces): " + " ".join(item["lessons"][:6]) for item in learned() if item.get("lessons")]
+    own = [_own_text(item) for item in learned() if item.get("lessons") and set(topics) & FITS[item.get("kind", "transcript")]]
     if own:
         parts.append("## LEARNED FROM THIS USER'S OWN MATERIAL (worth more than general findings)\n" + "\n".join(own))
     return "\n\n".join(parts)

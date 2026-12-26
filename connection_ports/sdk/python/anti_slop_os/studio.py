@@ -255,7 +255,7 @@ class Studio:
                 continue
         raise StudioError("The director did not give a usable choice in 3 tries.")
 
-    def retention(self, piece: str, curve=None, *, graph_image: str | None = None, video: str | None = None, transcript: str | None = None, seconds: float | None = None,
+    def retention(self, piece: str, curve=None, *, graph_image: str | None = None, graph_recording: str | None = None, video: str | None = None, transcript: str | None = None, seconds: float | None = None,
                   views: int | None = None, what_changed: str = "", folder: str | None = None) -> dict:
         """After publishing: find where viewers leave, look at those seconds, and name the cause and the fix. Send each new version under the same name.
 
@@ -264,7 +264,7 @@ class Studio:
         def ask(system, prompt, images):
             return self._call(self.eyes, system, prompt, images), {"by": "eyes", "model": "yours"}
         try:
-            result, pictures = retention_doctor.treat(piece, curve, graph_image, video, transcript, seconds, views, what_changed, ask=ask, log=retention_doctor.RetentionLog(folder) if folder else None, memory=self.memory)
+            result, pictures = retention_doctor.treat(piece, curve, graph_image, graph_recording, video, transcript, seconds, views, what_changed, ask=ask, log=retention_doctor.RetentionLog(folder) if folder else None, memory=self.memory)
         except (ValueError, RuntimeError) as err:
             raise StudioError(str(err)) from None
         return {**result, "pictures": pictures, "text": retention_doctor.spoken(result)}

@@ -21,7 +21,7 @@ Start each line with: ${RUN}
   uninstall                     undo all of it
   setup                         only prepare the engine, for the Node SDK
 
-Apps: claude-code, claude-desktop, cursor, windsurf (Devin Desktop), vscode`;
+Apps: claude-code, codex, claude-desktop, cursor, windsurf (Devin Desktop), vscode`;
 
 const NAME = "anti-slop-studio-os";
 const OLD_NAME = "anti-slop-studio"; // before version 1.2
@@ -154,7 +154,7 @@ function mustAddServers(file, key, extra) {
 
 const ours = (value) => JSON.stringify(value).includes(".anti-slop-studio");
 const quote = (p) => `"${p}"`;
-const hookCommand = (file) => `${quote(slash(venvPython))} ${quote(script(file))} --hook`;
+const hookCommand = (file, app = "") => `${quote(slash(venvPython))} ${quote(script(file))} --hook${app && ` ${app}`}`;
 const MESSAGE = "interceptor.py";
 const LOCK = "tool_locks.py";
 
@@ -175,14 +175,15 @@ function removeHooks(data) {
   if (data.hooks && !Object.keys(data.hooks).length) delete data.hooks;
 }
 
-const nested = (file) => ({ hooks: [{ type: "command", command: hookCommand(file) }] });
-const claudeStyle = () => ({ SessionStart: nested(MESSAGE), UserPromptSubmit: nested(MESSAGE), PreToolUse: nested(LOCK),
-  PostToolUse: { matcher: "mcp__.*", ...nested(MESSAGE) }, Stop: nested(MESSAGE) });
+const nested = (file, app) => ({ hooks: [{ type: "command", command: hookCommand(file, app) }] });
+const claudeStyle = (app) => ({ SessionStart: nested(MESSAGE, app), UserPromptSubmit: nested(MESSAGE, app), PreToolUse: nested(LOCK),
+  PostToolUse: { matcher: "mcp__.*", ...nested(MESSAGE, app) }, Stop: nested(MESSAGE, app) });
 const bothShells = (file) => ({ command: hookCommand(file), powershell: `& ${hookCommand(file)}` });
 
 // ------------------------------------------------------------------- apps
 
 const vscodeUser = path.join(appData, "Code", "User");
+const codexHome = process.env.CODEX_HOME || home(".codex");
 const copilotHome = process.env.COPILOT_HOME || home(".copilot");
 const files = {
   claudeSettings: home(".claude", "settings.json"),
@@ -195,9 +196,12 @@ const files = {
   devinHooks: path.join(devinConfig, "config.json"),
   devinRule: home(".devin", "rules", "anti-slop-studio.md"),
   vscodeMcp: path.join(vscodeUser, "mcp.json"),
+  codexHooks: path.join(codexHome, "hooks.json"),
   copilotHooks: path.join(copilotHome, "hooks", "anti-slop-studio.json"),
 };
 const hasClaude = () => run("claude", ["--version"], { shell: isWindows }).status === 0;
+const codex = (...args) => run("codex", isWindows ? args.map((a) => (/[\s"]/.test(a) ? quote(a) : a)) : args, { shell: isWindows });
+const hasCodex = () => codex("--version").status === 0;
 const windsurfFile = () => (fs.existsSync(path.dirname(files.windsurfMcp)) ? files.windsurfMcp : files.devinMcp);
 
 const APPS = {
@@ -226,6 +230,27 @@ const APPS = {
       editJson(files.claudeSettings, removeHooks);
     },
     connected: () => ours(readJson(files.claudeSettings)),
+  },
+  codex: {
+    title: "OpenAI Codex",
+    found: hasCodex,
+    install() {
+      if (!hasCodex()) throw new Error("The codex command was not found.");
+      if (dryRun) console.log(`    would run codex mcp add ${NAME}`);
+      else { // Codex keeps its settings in TOML, so its own command changes them
+        const { command, args } = serverEntry();
+        const added = codex("mcp", "add", NAME, "--", command, ...args);
+        if (added.status !== 0) throw new Error(`codex mcp add failed: ${(added.stderr || added.stdout).trim()}`);
+      }
+      editJson(files.codexHooks, addHooks(claudeStyle("codex")), true);
+      notes.push("Codex asks you to approve new hooks before it runs them. Open Codex, type /hooks and trust the anti-slop-studio ones. Until then nothing is locked there.");
+      return "every message is read, and tools are blocked, once you trust the hooks";
+    },
+    uninstall() {
+      if (hasCodex() && !dryRun) codex("mcp", "remove", NAME);
+      if (fs.existsSync(files.codexHooks)) editJson(files.codexHooks, removeHooks);
+    },
+    connected: () => fs.existsSync(files.codexHooks) && ours(readJson(files.codexHooks)),
   },
   "claude-desktop": {
     title: "Claude Desktop",
@@ -346,9 +371,11 @@ function handshake() {
 
 const CRITIC_FILE = path.join(HOME, "critic.env");
 const CRITIC_TEMPLATE = `# The separate critic and the vision check. Fill in ONE of these, then save. Keep this file private.
-# If it stays empty and Claude Code is installed, a new Claude Code process with no memory is used.
+# If it stays empty, a new Claude Code process with no memory is used, or a new Codex process if only Codex is installed.
+# To use your ChatGPT plan through Codex even when Claude Code is there too: STUDIO_CRITIC=codex
 # Your drafts are sent to the provider you choose, and use your own credit or plan.
 
+#STUDIO_CRITIC=codex
 #ANTHROPIC_API_KEY=
 #OPENAI_API_KEY=
 #STUDIO_CRITIC_MODEL=

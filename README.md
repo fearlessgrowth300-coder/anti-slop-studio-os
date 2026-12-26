@@ -56,11 +56,11 @@ When you prefer one version over another, tell the AI why. `record_taste` saves 
 
 ## The retention loop
 
-Send the retention graph of a published video back, as a YouTube Studio export, a list of points or a screenshot. [`retention_doctor.py`](feedback_loop/retention_doctor.py) then:
+Send the retention graph of a published video back, as a YouTube Studio export, a list of points, a screenshot, or a screen recording of the statistics page. [`retention_doctor.py`](feedback_loop/retention_doctor.py) then:
 
 1. finds the seconds where people left faster than that video's own normal rate, and ranks them by how much watching each fix could win back
-2. looks at the frames, cuts, sound and words around each one
-3. has a separate AI name the cause and the fix
+2. looks at up to ten frames a second around each one, with the sound underneath, the cuts and the words
+3. has a separate AI name the cause and the fix. If no cut can fix it, it describes a new shot that you can paste into an AI video tool. What it couldn't see is left out and not guessed
 4. opens a re-do of only those steps. The other steps may slide in time, but not change
 5. compares the next version's graph at the same seconds, and remembers which fixes worked and which didn't
 
@@ -72,16 +72,27 @@ python feedback_loop/retention_doctor.py video.mp4 --curve retention.csv --trans
 
 Every curve falls, so nothing can hold it flat at the top. The aim is no cliffs, and a line above your own usual one. From your fourth video of similar length on, it compares you with yourself.
 
-## Teach it with your own transcripts
+## Teach it with your own work
 
-[`learn.py`](experience/learn.py) reads thousands of transcripts on your own computer and saves only the statistics. Give it results as well, such as views or average percentage viewed, and it finds which habits go together with doing well, then checks each one on material it had set aside. Gate 2 uses what it finds.
+[`learn.py`](experience/learn.py) studies thousands of files on your own computer and saves only numbers and file names.
+
+| It reads | It measures |
+|---|---|
+| Transcripts: `.srt`, `.vtt`, `.txt`, `.csv`, `.jsonl`, `.parquet` | Opening, speaking speed, sentence rhythm, questions, numbers, turns |
+| Videos: `.mp4`, `.mov`, `.mkv`, `.webm` | Changes of picture, first change, longest wait, cuts, silence, loudness |
+| Blender scenes: `.blend` | Lens, lamps and their balance, materials, easing. Scripts inside the file are never run |
+| Web pages: `.html` | Headline, buttons, sections, words, form fields |
+
+Give it results as well, such as views or average percentage viewed. It then shows your best and weakest pieces side by side. From 60 pieces on, it finds which habits go together with doing well, and checks each one on material it had set aside. Gate 2 uses what it finds.
 
 ```bash
-python experience/learn.py my_transcripts/ --results results.csv --metric avg_viewed --name "my channel"
+python experience/learn.py my_videos/ --results results.csv --metric avg_viewed --name "my channel"
 python experience/learn.py youtube_commons.parquet --metric view_count --name "youtube commons"   # needs pandas and pyarrow
 ```
 
-[YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) has about two million openly licensed videos with transcripts. No transcripts are included in this repo.
+`results.csv` has a column `file` and one with your number. [YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) has about two million openly licensed videos with transcripts. Subtitles and statistics of your own channel can be downloaded in YouTube Studio.
+
+It never downloads anything itself. YouTube's terms don't allow bulk downloading without permission, and other people's scripts and ads belong to them.
 
 ## The Veteran Vaults
 
@@ -151,7 +162,7 @@ These are enforced by code in Port 1 and Port 2, not by asking the AI nicely.
 
 | How you use AI | Port | Start with |
 |---|---|---|
-| Claude, Cursor, Windsurf (Devin Desktop), VS Code | [1. One-command MCP install](#port-1-desktop-and-coding-ais) | `npx github:fearlessgrowth300-coder/anti-slop-studio-os install` |
+| Claude, OpenAI Codex, Cursor, Windsurf (Devin Desktop), VS Code | [1. One-command MCP install](#port-1-desktop-and-coding-ais) | `npx github:fearlessgrowth300-coder/anti-slop-studio-os install` |
 | Your own app or automation, with any model | [2. Python or Node SDK](#port-2-your-own-apps) | `pip install git+https://github.com/fearlessgrowth300-coder/anti-slop-studio-os` |
 | Custom GPTs, Claude Projects, agents with skills | [3. SKILL.md and knowledge vault](#port-3-web-chatbots-and-skills) | [Download the zip](connection_ports/web_skill/anti-slop-studio-skill.zip) |
 
@@ -183,6 +194,7 @@ Your old settings are saved beside each file as `*.before-anti-slop`. A settings
 | App | Your message is read before the AI sees it | The AI gets the job details automatically | Tools are blocked until the blueprint passes |
 |---|---|---|---|
 | Claude Code | Yes | Yes | Yes |
+| OpenAI Codex | Yes, after you trust the hooks once with `/hooks` | Yes, the same way | Yes |
 | Windsurf (Devin Desktop) | Yes | Yes in the Devin agent. The older Cascade agent relies on the standing rule | Yes |
 | Cursor | Yes | No. A session note tells it to call `start_studio_pipeline` first | Yes |
 | VS Code (Copilot) | Yes | No. The server tells it to call `start_studio_pipeline` first | Yes. Copilot hooks are a preview feature |
@@ -307,6 +319,7 @@ This is for Port 1. The same choice is used for the vision check. The first one 
 | `anthropic` | `ANTHROPIC_API_KEY`. `STUDIO_CRITIC_MODEL` is optional |
 | `openai` | `OPENAI_API_KEY` and `STUDIO_CRITIC_MODEL`, a model that can see images. `OPENAI_BASE_URL` works for compatible services |
 | `claude` | Claude Code, installed and signed in. Each review is a new process with no tools, settings, history or memory |
+| `codex` | OpenAI Codex, installed and signed in with your ChatGPT plan. Each review is a new process in an empty folder, with no saved session, settings or MCP servers. Codex still reads a personal `~/.codex/AGENTS.md`, so the review is told to leave that aside |
 
 Put the settings in `~/.anti-slop-studio/critic.env`, which the installer creates. That file is read by every app. To see which critic will be used, run `... status`.
 
@@ -384,7 +397,7 @@ anti-slop-studio-os/
 │   ├── evidence.json, patterns.json, cases.json, blender_map.json
 │   ├── library.py               # Finds the parts that fit a question
 │   ├── hook_judge.py, hook_judge.json
-│   ├── learn.py                 # Learns from your own transcripts
+│   ├── learn.py, study.py       # Learn from your own transcripts, videos, scenes and pages
 │   └── build_from_data.py       # Rebuilds the numbers from the open data
 ├── direction_room/              # Between gates 2 and 3
 │   ├── direction_form.json

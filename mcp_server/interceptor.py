@@ -637,9 +637,9 @@ def hook() -> int:
     name = ALIASES.get(raw, raw)
 
     def say(text: str) -> None:
-        # additional_context is Cursor's name for it, additionalContext everybody else's.
-        print(json.dumps({"additional_context": text, "additionalContext": text,
-                          "hookSpecificOutput": {"hookEventName": name, "additionalContext": text}}))
+        # additional_context is Cursor's name for it, additionalContext everybody else's. Codex refuses an answer with fields it doesn't know.
+        shared = {"hookEventName": name, "additionalContext": text}
+        print(json.dumps({"hookSpecificOutput": shared} if "codex" in sys.argv[2:] else {"additional_context": text, "additionalContext": text, "hookSpecificOutput": shared}))
 
     if name == "SessionStart":
         say(STANDING_ORDER)

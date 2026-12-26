@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { APP, HOME, VENV, hasWeb, isWindows, run, setup, setupWeb, venvPython } from "./runtime.mjs";
+import { APP, HOME, VENV, hasWeb, isWindows, learnYouTube, run, setup, setupWeb, venvPython } from "./runtime.mjs";
 
 // The npm name works once the package is published. The GitHub form always runs the owner's code.
 const RUN = "npx github:fearlessgrowth300-coder/anti-slop-studio-os";
@@ -18,6 +18,8 @@ Start each line with: ${RUN}
   install --web                 also install the web page check (about 45 MB, uses your Chrome or Edge)
   install --dry-run             show what would change, and change nothing
   status                        what is connected, and does the server start
+  learn-youtube                 learn from thousands of openly licensed YouTube transcripts (downloads about 385 MB,
+                                then deletes it). More with --files 3, another language with --language fr
   uninstall                     undo all of it
   setup                         only prepare the engine, for the Node SDK
 
@@ -467,6 +469,10 @@ async function status() {
 
 async function main(argv) {
   const [command, ...rest] = argv;
+  if (command === "learn-youtube") {
+    setup();
+    return learnYouTube(rest);
+  }
   const options = { rules: false, web: false, apps: null };
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === "--dry-run") dryRun = true;

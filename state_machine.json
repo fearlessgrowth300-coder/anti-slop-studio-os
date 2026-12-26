@@ -1,6 +1,6 @@
 {
   "name": "anti-slop-studio-os",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "purpose": "The order of work for every message. A state may only be left through one of its exits.",
   "laws": {
     "why_gate": "Every cut, object and paragraph has its own specific human_reason. Anything made without one is rejected.",

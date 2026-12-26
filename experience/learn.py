@@ -10,11 +10,11 @@ habits go together with doing well, and checks each finding on a part of the dat
     python experience/learn.py my_scenes/ --name "my scenes"                          .blend files: lens, lamps, materials, easing
     python experience/learn.py saved_pages/ --name "pages"                            .html files: headline, buttons, words
     python experience/learn.py my_transcripts/ --results results.csv --metric avg_viewed --name "my channel"
-    python experience/learn.py youtube_commons.parquet --text text --metric view_count --name "youtube commons"
+    python experience/learn.py talks.csv --text transcript --metric views --name "talks"
 
 It reads .srt, .vtt and .txt files, and .csv, .jsonl and .parquet tables (parquet needs: pip install pandas pyarrow). For other files see
-study.py. A folder with several kinds is learned one kind at a time. results.csv has the columns file and one or more numbers. Good open sources: YouTube-Commons (CC BY videos, on Hugging Face), and the
-subtitle files and analytics of your own channel. Use only material that you're allowed to use. It never
+study.py. A folder with several kinds is learned one kind at a time. results.csv has the columns file and one or more numbers. Good sources: the subtitle files and analytics of your own channel, and
+YouTube-Commons, which has its own program in commons.py. Use only material that you're allowed to use. It never
 downloads anything, and YouTube's terms don't allow bulk downloading without permission.
 """
 from __future__ import annotations
@@ -265,6 +265,21 @@ def study(rows: list[tuple[dict, float | None]], name: str, metric: str | None, 
     return out
 
 
+def keep(title: str, group: list[tuple[str, dict, float | None]], metric: str | None, kind: str, note: str = "") -> Path:
+    """Study one kind of work, save the statistics where gate 2 finds them, and say what was learned."""
+    learned = study([(f, v) for _, f, v in group], title, metric or "results", kind, [n for n, *_ in group])
+    if note:
+        learned["lessons"] = [*learned["lessons"][:1], note]
+    folder = Path(os.environ.get("STUDIO_STATE_DIR") or Path.home() / ".anti-slop-studio") / "learned"
+    folder.mkdir(parents=True, exist_ok=True)
+    file = folder / (re.sub(r"[^\w-]+", "-", title.lower()).strip("-")[:50] + ".json")
+    file.write_text(json.dumps(learned, indent=1, ensure_ascii=False), encoding="utf-8")
+    words = f", {learned['words_read']:,} words" if "words_read" in learned else ""
+    print(f"{title}: {learned['pieces']:,} {kind} pieces{words}. Only numbers and file names were kept.\n" + "\n".join(f"- {x}" for x in learned["lessons"]) + (f"\n{learned['caution']}" if "caution" in learned else "")
+          + f"\nSaved to {file}. Gate 2 uses it from now on.")
+    return file
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog="See the top of this file for examples.")
     parser.add_argument("source", type=Path)
@@ -283,21 +298,13 @@ def main() -> int:
         total += 1
         if total % (5000 if kind == "transcript" else 50) == 0:
             print(f"{total:,} pieces measured", file=sys.stderr)
-    folder = Path(os.environ.get("STUDIO_STATE_DIR") or Path.home() / ".anti-slop-studio") / "learned"
     saved = 0
     for kind, group in groups.items():
         if len(group) < MIN_PIECES:
             print(f"Only {len(group)} usable {kind} files were found. It needs at least {MIN_PIECES}" + (f", with {MIN_WORDS} words or more each." if kind == "transcript" else "."), file=sys.stderr)
             continue
-        title = given.name if len(groups) == 1 else f"{given.name} ({kind})"
-        learned = study([(f, v) for _, f, v in group], title, given.metric or "results", kind, [n for n, *_ in group])
-        folder.mkdir(parents=True, exist_ok=True)
-        file = folder / (re.sub(r"[^\w-]+", "-", title.lower()).strip("-")[:50] + ".json")
-        file.write_text(json.dumps(learned, indent=1, ensure_ascii=False), encoding="utf-8")
+        keep(given.name if len(groups) == 1 else f"{given.name} ({kind})", group, given.metric, kind)
         saved += 1
-        words = f", {learned['words_read']:,} words" if "words_read" in learned else ""
-        print(f"{title}: {learned['pieces']:,} {kind} pieces{words}. Only numbers and file names were kept.\n" + "\n".join(f"- {x}" for x in learned["lessons"]) + (f"\n{learned['caution']}" if "caution" in learned else "")
-              + f"\nSaved to {file}. Gate 2 uses it from now on.")
     if not saved:
         sys.exit("Nothing was learned. It needs transcripts, videos, .blend files or .html files, at least five of one kind.")
     return 0

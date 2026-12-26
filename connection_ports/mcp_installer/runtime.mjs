@@ -62,10 +62,18 @@ export function setup() {
 }
 
 /** The page check drives a real browser through Playwright. It uses your own Chrome or Edge, so no browser is downloaded. */
-export function setupWeb() {
+function addPackage(name, what) {
   const pip = run(venvPython, ["-m", "pip", "--version"]).status === 0;
-  must(pip ? run(venvPython, ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", "playwright>=1.45,<2"])
-    : run("uv", ["pip", "install", "--quiet", "--python", venvPython, "playwright>=1.45,<2"]), "Installing the web page check");
+  must(pip ? run(venvPython, ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", name])
+    : run("uv", ["pip", "install", "--quiet", "--python", venvPython, name]), what);
+}
+
+export const setupWeb = () => addPackage("playwright>=1.45,<2", "Installing the web page check");
+
+/** Download part of YouTube-Commons, learn its statistics and delete it again. Runs in the open, so the progress can be seen. */
+export function learnYouTube(options) {
+  if (run(venvPython, ["-c", "import pyarrow.parquet"]).status !== 0) addPackage("pyarrow", "Installing the file reader");
+  return spawnSync(venvPython, [path.join(APP, "experience", "commons.py"), ...options], { stdio: "inherit" }).status ?? 1;
 }
 
 export const hasWeb = () => run(venvPython, ["-c", "import playwright"]).status === 0;

@@ -12,4 +12,4 @@ WhyGateError = why_gate.WhyGateError
 rank_opening_lines = hook_judge.rank
 
 __all__ = ["Studio", "Result", "StudioError", "WhyGateError", "CreatorMemoryStore", "render_in_blender", "rank_opening_lines"]
-__version__ = "3.1.0"
+__version__ = "3.2.0"

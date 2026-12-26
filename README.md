@@ -87,12 +87,22 @@ Give it results as well, such as views or average percentage viewed. It then sho
 
 ```bash
 python experience/learn.py my_videos/ --results results.csv --metric avg_viewed --name "my channel"
-python experience/learn.py youtube_commons.parquet --metric view_count --name "youtube commons"   # needs pandas and pyarrow
 ```
 
-`results.csv` has a column `file` and one with your number. [YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) has about two million openly licensed videos with transcripts. Subtitles and statistics of your own channel can be downloaded in YouTube Studio.
+`results.csv` has a column `file` and one with your number. Subtitles and statistics of your own channel can be downloaded in YouTube Studio. `learn.py` never downloads anything itself.
 
-It never downloads anything itself. YouTube's terms don't allow bulk downloading without permission, and other people's scripts and ads belong to them.
+### Thousands of YouTube transcripts in one command
+
+```bash
+npx github:fearlessgrowth300-coder/anti-slop-studio-os learn-youtube             # one file, about 385 MB
+npx github:fearlessgrowth300-coder/anti-slop-studio-os learn-youtube --files 3   # more, from other parts
+```
+
+This downloads part of [YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons), a collection of transcripts from videos that their creators published under CC BY. It leaves out machine translations, takes at most 20 videos from one channel, measures the rest and deletes the download. Only numbers are kept.
+
+The collection has no view counts. So it teaches what is usual, and not what performs. To learn what performs, use your own videos with your own results.
+
+Other YouTube videos are not touched. YouTube's terms don't allow bulk downloading without permission, and other people's scripts and ads belong to them.
 
 ## The Veteran Vaults
 
@@ -375,6 +385,7 @@ The rulebooks are plain JSON in `veteran_vaults/`. Change a rule, a limit or a b
 
 - Hook judge and headline patterns: [Upworthy Research Archive](https://doi.org/10.1038/s41597-021-00934-7) by Matias, Munger, Le Quere and Ebersole, CC BY 4.0. Only word weights and averages are included. Tests from June 2013 to January 2014 were left out because of a known fault in how visitors were split.
 - Ad patterns: [Ads-1k](https://arxiv.org/abs/2209.12164) by Tang and others, BSD-2-Clause. Only counts are included.
+- YouTube-Commons by PleIAs is downloaded only when you run `learn-youtube`. Nothing from it is in this repo.
 - Talks: [VLE dataset](https://arxiv.org/abs/2011.02273) by Bulathwela and others. Only averages are included.
 - The studies in `evidence.json` are named there, in the studio's own words.
 
@@ -398,6 +409,7 @@ anti-slop-studio-os/
 │   ├── library.py               # Finds the parts that fit a question
 │   ├── hook_judge.py, hook_judge.json
 │   ├── learn.py, study.py       # Learn from your own transcripts, videos, scenes and pages
+│   ├── commons.py               # Learns from YouTube-Commons
 │   └── build_from_data.py       # Rebuilds the numbers from the open data
 ├── direction_room/              # Between gates 2 and 3
 │   ├── direction_form.json

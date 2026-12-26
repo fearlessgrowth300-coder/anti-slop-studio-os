@@ -28,7 +28,8 @@ studio work is needed, answer normally. If it opens a job, go through the gates 
 gate_2_load_veteran_vault, choose_direction, gate_3_lock_blueprint, make the draft, gate_4_sensory_sandbox, gate_5_ruthless_critic. Tools
 that make the work stay locked until gate 3. Think in ideas first: choose_direction wants three different ones, each played through in your
 head second by second. Use look_up_experience whenever you're unsure what a veteran would weigh, and test_opening_lines to compare first lines.
-When the user sends a retention graph or says where viewers left, call retention_doctor. When the user prefers one version over another, ask why
+When the user sends a retention graph or says where viewers left, call retention_doctor. To repair
+only those seconds of the finished video, call prepare_new_shots, then put_new_shots_in. When the user prefers one version over another, ask why
 and call record_taste. Never show the user a draft that has not come back as PASSED or RELEASED. You can't score your
 own work: gate 5 does that with a separate critic. After a rejection, change only the steps it names. If a tool answers LOCKED, finish the missing gate. Don't look for another way."""
 
@@ -182,6 +183,9 @@ def serve() -> None:
         """Collect a direction, gate 4, gate 5 or the retention doctor when it was still busy."""
         if "retention" in running:
             return collect("retention", "NO DIAGNOSIS")
+        for name, failed in (("kit", "NO REPAIR KIT"), ("join", "NOT PUT TOGETHER")):
+            if name in running:
+                return collect(name, failed)
         job = open_job()
         if job["id"] not in running:
             return ["Nothing is running. Call check_tool_unlock_status to see the next step."]
@@ -212,6 +216,27 @@ def serve() -> None:
             running["retention"] = pool.submit(studio.retention_doctor, piece=piece, curve=curve if curve is not None else curve_file, graph_image=graph_image, graph_recording=graph_recording, video=video,
                                                transcript=transcript, seconds=seconds, views=views, what_changed=what_changed)
         return collect("retention", "NO DIAGNOSIS")
+
+    @server.tool()
+    def prepare_new_shots(video: str, piece: str | None = None, moments: list[dict] | None = None, original_prompt: str = "") -> list:
+        """Repair only the seconds where viewers leave. For each weak moment this gives the picture it starts on, the picture it ends on, and a prompt
+        for the new shot, plus one prompt for the whole video with the weak parts replaced. It says which edges have to match and which are cuts.
+        video: the published file. piece: the name used with retention_doctor, to take the moments it found. Or moments: [{"from_s": 5.5, "to_s": 8,
+        "fix": "...", "new_shot": {"framing": "...", "camera": "...", "subject_and_action": "...", "place": "...", "light_and_look": "..."}}].
+        original_prompt: the prompt or script that the video was made from, if there is one."""
+        if "kit" not in running:
+            running["kit"] = pool.submit(studio.prepare_new_shots, video, piece, moments, original_prompt)
+        return collect("kit", "NO REPAIR KIT")
+
+    @server.tool()
+    def put_new_shots_in(video: str, edits: list[dict], sound: str = "keep", output: str | None = None) -> list:
+        """Put finished new shots into the original video, or cut weak stretches out. The rest stays as it was. Needs an approved blueprint.
+        edits: [{"from_s": 5.5, "to_s": 8, "clip": "new_shot.mp4"}, {"from_s": 14, "to_s": 16.5}]. Without a clip the stretch is cut out.
+        sound: keep lets the original voice and music run on under the new picture. new takes the sound of the new shots.
+        Saves a new file and never overwrites the original. It reports clips that run too fast and joints that jump."""
+        if "join" not in running:
+            running["join"] = pool.submit(studio.put_new_shots_in, video, edits, sound, output)
+        return collect("join", "NOT PUT TOGETHER")
 
     @server.tool()
     def record_taste(domain: str, preferred: str, over: str, because: str) -> str:

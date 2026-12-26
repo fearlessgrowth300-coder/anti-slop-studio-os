@@ -45,6 +45,9 @@ def probe(path: Path) -> dict:
     if not video:
         raise ValueError(f"{path.name} has no video stream.")
     num, den = (video.get("avg_frame_rate") or "0/1").split("/")
+    turned = next((s.get("rotation") for s in video.get("side_data_list") or [] if "rotation" in s), 0)
+    if abs(int(float(turned or 0))) % 180 == 90:  # phones store a vertical video lying down, with a note to turn it
+        video["width"], video["height"] = video["height"], video["width"]
     return {
         "seconds": float(data["format"].get("duration") or video.get("duration") or 0),
         "width": video["width"], "height": video["height"],

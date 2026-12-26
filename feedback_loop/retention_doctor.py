@@ -37,6 +37,8 @@ INTRO_S = 3.0            # people who landed by mistake leave here, so some loss
 INTRO_ALLOWANCE = 0.12   # studio default for that loss, used until you have three videos of your own to compare with
 MIN_EXCESS = 0.03        # a drop is at least 3% of the people still watching, on top of the normal loss
 MAX_DROPS = 4
+SURE_PEOPLE = 5          # fewer people leaving than this can always be chance
+FEW_VIEWS = 100          # below this, a single person moves the line by a whole point or more
 KEEP_ROUNDS = 12
 
 CAUSES = {
@@ -254,7 +256,7 @@ def examine(points: list[tuple[float, float]], duration: float, views: int | Non
             "from_s": round(times[start], 1), "to_s": round(times[end], 1), "from_pct": round(held[start], 1), "to_pct": round(held[end], 1),
             "left_pct_of_watching": round(100 * lost, 1), "normal_pct": round(100 * (1 - (1 - expected(start)) ** n), 1),
             "worth_s": round(excess / max(1 - excess, 0.05) * _area(points, times[end], duration, step), 2),
-            "at_the_end": times[start] >= duration - max(2.0, duration * 0.06), "could_be_chance": chance is not None and excess < chance})
+            "at_the_end": times[start] >= duration - max(2.0, duration * 0.06), "could_be_chance": chance is not None and (excess < chance or watching * lost < SURE_PEOPLE)})
     drops.sort(key=lambda d: (d["at_the_end"], d["could_be_chance"], -d["worth_s"]))
 
     bumps = []
@@ -276,6 +278,10 @@ def examine(points: list[tuple[float, float]], duration: float, views: int | Non
         out["your_usual_average_pct"] = round(typical, 1)
         out["against_your_usual"] = round(average - typical, 1)
     todo = [d for d in drops if not d["at_the_end"] and not d["could_be_chance"]][:MAX_DROPS]
+    few = [d for d in drops if d["could_be_chance"] and not d["at_the_end"] and (views or 0) * (d["from_pct"] - d["to_pct"]) / 100 >= 1.5]
+    out["hunch"] = bool(not todo and few and views < FEW_VIEWS)
+    if out["hunch"]:  # not proof, but with so little to lose it's worth looking at the biggest one or two
+        todo = few[:2]
     out["fix"] = todo
     # Half of the people gone before half of the piece, with no cliff to blame, is a leak and not a hole.
     out["slow_leak"] = not todo and _at(points, duration / 2) < 50 and not (usual and average >= out["your_usual_average_pct"])
@@ -458,6 +464,9 @@ def compare(before: dict, now: dict) -> dict:
 
 def prescribe(reading: dict, rounds: int, compared: dict | None) -> tuple[str, str]:
     """What to do next, as (code, sentence)."""
+    if reading.get("hunch"):
+        return "EARLY", ("Too few people have watched to be sure, so this is a guess and not a finding. Look at these moments with your own eyes. If they feel weak to you as well, repair them and post a new version. "
+                         "If they feel fine, wait for more views.")
     if reading["fix"]:
         if rounds >= 3 and compared and compared["average_viewed_change"] < 1:
             return "NEW_IDEA", ("Three versions, and the curve isn't moving. The cuts aren't the problem, the idea is. Go back to the direction room with what you now know about where people leave.")
@@ -539,7 +548,7 @@ def treat(piece: str, curve=None, graph_image: str | None = None, graph_recordin
     if views is None:
         notes.append("The number of views wasn't given, so it can't be said whether a small drop is only chance.")
     elif views < 100:
-        notes.append(f"With {views} views, one person is {100 / views:.1f}% of the line, so almost every drop could be chance. Wait for more before you change anything big.")
+        notes.append(f"With {views} views, one person is {100 / views:.1f}% of the line, so a drop can be chance. Whatever this version teaches isn't saved as a lesson yet.")
     if "your_usual_average_pct" not in reading:
         notes.append("After three pieces of similar length, this compares you with your own usual curve.")
     if compared and compared["timing_was_scaled"]:
@@ -550,6 +559,8 @@ def treat(piece: str, curve=None, graph_image: str | None = None, graph_recordin
 
 def _remember(memory, piece: str, before: dict, now: dict, compared: dict) -> None:
     """A fix that worked on real viewers is the best knowledge there is. One that didn't is worth keeping too."""
+    if min(before.get("views") or FEW_VIEWS, now.get("views") or FEW_VIEWS) < FEW_VIEWS:
+        return  # a handful of people can't prove a fix
     causes = {round(d["from_s"], 1): x for d, x in zip(before.get("fix", []), (before.get("diagnosis") or {}).get("drops", []))}
     for old, m in zip(before.get("fix", []), compared["moments"]):
         found = causes.get(round(old["from_s"], 1)) or {}
@@ -577,7 +588,7 @@ def spoken(result: dict) -> str:
             out.append(f"   Cause ({n['sure']} certainty): {CAUSES[n['cause']]}. {n['why']}\n   Fix: {n['fix']}")
             if n.get("new_shot"):
                 out.append(f"   If this needs a new shot, use this description: {shot_prompt(n['new_shot'])}")
-    skipped = [d for d in r["drops"] if d["could_be_chance"] or d["at_the_end"]]
+    skipped = [d for d in r["drops"] if (d["could_be_chance"] or d["at_the_end"]) and d not in r["fix"]]
     if skipped:
         out.append("Seen but not flagged: " + "; ".join(f"{d['from_s']:g}s ({'the ending' if d['at_the_end'] else 'could be chance'})" for d in skipped[:4]))
     if r["bumps"]:

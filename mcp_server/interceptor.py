@@ -240,7 +240,7 @@ def missing_vaults(job: dict) -> list[str]:
 
 def needs_direction(job: dict) -> bool:
     """New work gets three directions first. A job that already has a blueprint, such as a small change to finished work, doesn't."""
-    return not job.get("direction") and not job["blueprint"] and (loop.setting("STUDIO_DIRECTIONS") or "on").lower() not in {"off", "0", "no"}
+    return not job.get("direction") and not job["blueprint"] and not job.get("repair") and (loop.setting("STUDIO_DIRECTIONS") or "on").lower() not in {"off", "0", "no"}
 
 
 def next_step(job: dict) -> str:
@@ -422,10 +422,31 @@ class AntiSlopInterceptor:
             memory = None
         result, pictures = doctor.treat(ask=separate, memory=memory, **given)
         text = doctor.spoken(result)
-        if result["next"] == "REDO" and not result["diagnosis"]:
+        if result["next"] in {"REDO", "EARLY"} and not result["diagnosis"]:
             text += ("\nNobody has said why yet. " + ("Look at the pictures: each one shows the seconds around one drop, from left to right. " if pictures else "Open the video at those seconds. ")
                      + "For each drop choose a cause and one precise fix. The cause usually starts a few seconds before people leave.\nCauses: " + "; ".join(f"{k}: {v}" for k, v in doctor.CAUSES.items()))
         return text + "\n\n" + self._open_retention_redo(result, given.get("video")), pictures
+
+    def prepare_new_shots(self, video: str, piece: str | None, moments: list[dict] | None, original_prompt: str) -> tuple[str, list[str]]:
+        """The kit for repairing only the weak seconds. Taking pictures out of a finished video makes nothing, so it isn't locked."""
+        from feedback_loop import shot_surgery as surgery
+        separate = loop.ask_fresh if loop.backend() not in (None, "host") else None
+        chosen = moments or surgery.moments_of(piece or "")
+        folder = Path(video).expanduser().parent / f"{Path(video).stem}_repair"
+        result, pictures = surgery.prepare(video, chosen, folder, original_prompt, separate)
+        text = surgery.kit_text(result)
+        if not separate:
+            text += "\nNo separate vision model is set up, so there is no prompt for the whole video. Write it yourself from the video if the user wants one."
+        return text, pictures
+
+    def put_new_shots_in(self, video: str, edits: list[dict], sound: str, output: str | None) -> tuple[str, list[str]]:
+        """Making a new version is making video, so it needs an approved blueprint like everything else."""
+        allowed, why = locks.check("put_new_shots_in", topic="video_editing")
+        if not allowed:
+            raise GateError(why)
+        from feedback_loop import shot_surgery as surgery
+        result, pictures = surgery.join(video, edits, output, sound)
+        return surgery.join_text(result) + "\n\nNEXT: watch it once, then take it to gate_4_sensory_sandbox.", pictures
 
     def _open_retention_redo(self, result: dict, video: str | None) -> str:
         state = locks.load_state()
@@ -439,7 +460,10 @@ class AntiSlopInterceptor:
             return "NEXT: another job is open, so no re-do was started. Finish it, or call start_new_studio_session, and send this graph again."
         note = f"Real audience result for '{result['piece']}': {result['reading']['average_viewed_pct']:g}% watched on average. {said or 'They left bit by bit, with no single moment to blame'}. The next version has to hold them."
         planned = job and job["blueprint"] and {"video_editing", "motion_graphics", "viral_script"} & set(job["topics"])
-        if planned and move == "REDO":
+        repair = move in {"REDO", "EARLY"}
+        how = (f"To repair only the weak seconds of the finished video, call prepare_new_shots with piece='{result['piece']}': it gives the start and end picture and a prompt for each moment, and one prompt for the "
+               "whole video. Then put_new_shots_in puts the new shots into the original, or cuts a weak stretch out. ")
+        if planned and repair:
             actions = job["blueprint"]["actions"]
             named = {d["drop"]: d.get("caused_at") for d in (result["diagnosis"] or {}).get("drops", [])}
             spans = []
@@ -448,18 +472,19 @@ class AntiSlopInterceptor:
                 known = isinstance(cause, (int, float)) and d["from_s"] - 20 <= cause <= d["to_s"]
                 spans.append((max(0.0, min(cause, d["from_s"])) if known else max(0.0, d["from_s"] - 3), d["to_s"]))
             flagged = surgical_patch.steps_around(actions, spans)
-            job.update(stage="approved", tested=None, review=None, done_topics=[], attempts={}, had_release=False,
+            job.update(stage="approved", relock=True, tested=None, review=None, done_topics=[], attempts={}, had_release=False,
                        patch={"flagged": flagged, "actions": actions, "parts": {}, "refusals": 0, "retime": True} if flagged and len(flagged) < len(actions) else None)
             job["notes"].append(note)
             locks.save_state(state)
             only = (f"Only steps {flagged} may change. You may remove them, replace them or add a step beside them, and the other steps may slide in time. " if job["patch"] else "")
-            return (f"NEXT: the re-do is open. {only}Lock the changed blueprint with gate_3_lock_blueprint, make the new version, then take it through gates 4 and 5. After it has been published, send its "
+            return (f"NEXT: the re-do is open. {only}{how}Lock the changed blueprint with gate_3_lock_blueprint, make the new version, then take it through gates 4 and 5. After it has been published, send its "
                     f"graph under the same name, '{result['piece']}', and say what changed.")
         topics = [t for t in (job["topics"] if planned else ["video_editing"])]
-        fresh = new_job(f"Make a better version of '{result['piece']}'. {note}", [video] if video else [], topics)
+        fresh = new_job(f"{'Repair the weak seconds' if repair else 'Make a better version'} of '{result['piece']}'. {note}", [video] if video else [], topics)
+        fresh["repair"] = repair  # a repair keeps the idea, so it doesn't need three new ones
         state["job"] = fresh
         locks.save_state(state)
-        return (f"NEXT: a new job {fresh['id']} is open at gate 0, with this result inside it. " + ("The direction room will ask for new ideas, because the idea is what failed. " if move == "NEW_IDEA" else "")
+        return (f"NEXT: a new job {fresh['id']} is open at gate 0, with this result inside it. " + ("The direction room will ask for new ideas, because the idea is what failed. " if move == "NEW_IDEA" else how if repair else "")
                 + f"Call start_studio_pipeline with exactly this message: {fresh['message']}")
 
     def gate_3_lock_blueprint(self, blueprint: dict) -> str:
@@ -481,7 +506,7 @@ class AntiSlopInterceptor:
                 surgical_patch.enforce_surgical_patch(job["blueprint"]["actions"], blueprint["actions"], job["patch"]["flagged"], bool(job["patch"].get("retime")))
             except surgical_patch.SurgicalPatchError as err:
                 self._refuse_patch(state, job, str(err))
-        job.update(blueprint=blueprint, topics=sorted(blueprint["topics"]), stage="redo" if job["stage"] == "redo" else "approved", review=None, tested=None)
+        job.update(blueprint=blueprint, topics=sorted(blueprint["topics"]), stage="redo" if job["stage"] == "redo" else "approved", review=None, tested=None, relock=False)
         locks.save_state(state)
         return ("GATE 3 OPEN. The tools for " + ", ".join(job["topics"]) + " are unlocked. Follow the plan action by action, then call gate_4_sensory_sandbox. "
                 "The finished work is compared with this plan: a cut, object or paragraph that isn't in it is rejected. If the plan has to change, lock a "

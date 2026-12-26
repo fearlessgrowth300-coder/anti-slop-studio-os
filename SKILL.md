@@ -138,9 +138,10 @@ When the user sends a retention graph, or says where people left:
 2. Watch the video from about three seconds before each cliff, at up to ten frames a second, with the sound. People leave a little after the cause. Say only what you can see, and don't fill in what happens between frames.
 3. Name one cause: a broken promise, a slow start, the question was already answered, it was said already, the same picture for too long, confusion, it turned into an ad, it felt finished, the sound, or the wrong people.
 4. Fix the most valuable cliff first and change only the steps around it. Then ask for the next version's graph and compare the same seconds.
-5. If the line leaks everywhere, or three versions didn't move it, the idea is the problem. Go back to the direction room.
+5. Keep the rest of the video. First ask whether the weak stretch can simply be cut out. If not, write a prompt for one new shot of exactly that length. Where the old shot goes on before or after it, the new one has to start or end on the same picture. Where there is a cut, it is free.
+6. If the line leaks everywhere, or three versions didn't move it, the idea is the problem. Go back to the direction room.
 
-If you can run code: `python feedback_loop/retention_doctor.py video.mp4 --curve retention.csv --transcript words.srt --views 5200 --out check/`. `--curve` also takes a screenshot or a screen recording of the graph. With fewer than 100 views, say that a drop can be chance. Never promise a flat line. The aim is no cliffs, and a line above the user's own usual one.
+If you can run code: `python feedback_loop/retention_doctor.py video.mp4 --curve retention.csv --transcript words.srt --views 5200 --out check/`. `--curve` also takes a screenshot or a screen recording of the graph. `python feedback_loop/shot_surgery.py prepare video.mp4 --moment 5.5-8 --out kit/` takes the start and end pictures, and `join` puts the new shot in without touching the voice. With fewer than 100 views, still look at the one or two weakest moments, but call it a guess. Never promise a flat line. The aim is no cliffs, and a line above the user's own usual one.
 
 When the user prefers one version over another, ask why. That reason is their taste, so use it next time.
 

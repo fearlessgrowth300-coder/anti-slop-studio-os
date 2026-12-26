@@ -18,7 +18,7 @@ A failed draft goes back for up to 5 re-dos, and only the flagged steps may chan
 
 `check_tool_unlock_status` shows the current gate, `start_new_studio_session` goes back to gate 0, and `get_review_result` collects a slow check.
 
-After you publish, `retention_doctor` takes the audience graph back in and opens the next round.
+After you publish, `retention_doctor` takes the audience graph back in and opens the next round. `prepare_new_shots` and `put_new_shots_in` repair only the seconds where people left.
 
 ## How it thinks
 
@@ -71,6 +71,23 @@ python feedback_loop/retention_doctor.py video.mp4 --curve retention.csv --trans
 ```
 
 Every curve falls, so nothing can hold it flat at the top. The aim is no cliffs, and a line above your own usual one. From your fourth video of similar length on, it compares you with yourself.
+
+**With 13 or 100 views it works too, but as a guess.** One person is then a large part of the line. The answer is marked `EARLY`, it shows at most the two weakest moments, and nothing is saved as a lesson until both versions have 100 views.
+
+### Repair only the seconds where people leave
+
+[`shot_surgery.py`](feedback_loop/shot_surgery.py) keeps the rest of the video as it is.
+
+1. `prepare_new_shots` gives you, for each weak moment, the picture it starts on, the picture it ends on, and a prompt for the new shot. It also writes one prompt for the whole video, with the weak parts replaced. That one needs a vision model
+2. You make the new shot in any AI video tool, in Blender or with a camera. This repo doesn't generate video itself
+3. `put_new_shots_in` puts it into the original. The voice and music run on untouched, and the length and frame rate stay the same
+
+A weak stretch can also simply be cut out, which needs no new shot. The result is always a new file. You're told when a clip had to run too fast, or when a joint visibly jumps, and you get a picture of every joint.
+
+```bash
+python feedback_loop/shot_surgery.py prepare video.mp4 --moment 5.5-8 --out kit/
+python feedback_loop/shot_surgery.py join video.mp4 --replace 5.5-8=new_shot.mp4 --cut 14-16.5 --out fixed.mp4
+```
 
 ## Teach it with your own work
 
@@ -258,7 +275,7 @@ result.redos, result.scores, result.assumptions, result.blueprint
 result.direction    # the idea that won, why, and the ones that lost
 ```
 
-After publishing, `studio.retention("My video", "retention.csv", video="v1.mp4", views=5200)` returns the drops, their causes and the fixes. Send the next version under the same name. `rank_opening_lines([...])` is the hook judge.
+After publishing, `studio.retention("My video", "retention.csv", video="v1.mp4", views=5200)` returns the drops, their causes and the fixes. Send the next version under the same name. `studio.new_shots("v1.mp4", piece="My video")` makes the repair kit, and `studio.put_in("v1.mp4", [{"from_s": 5.5, "to_s": 8, "clip": "new.mp4"}])` puts the new shot in. `rank_opening_lines([...])` is the hook judge.
 
 Any model works, because a model is only a function:
 
@@ -417,6 +434,7 @@ anti-slop-studio-os/
 │   └── direction_gate.py
 ├── feedback_loop/
 │   ├── retention_doctor.py      # The graph goes in, the re-do comes out
+│   ├── shot_surgery.py          # New shots for the weak seconds, the rest stays
 │   └── retention_ingestor.py    # Real results become memory
 ├── veteran_vaults/              # Gate 2
 │   ├── video_editing_pro.json

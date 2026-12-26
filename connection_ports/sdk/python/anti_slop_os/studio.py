@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from ._engine import CreatorMemoryStore, direction_gate, interceptor, loopback, rejection_loop, retention_doctor, surgical_patch, why_gate
+from ._engine import CreatorMemoryStore, direction_gate, interceptor, loopback, rejection_loop, retention_doctor, shot_surgery, surgical_patch, why_gate
 
 Ask = Callable[[str, str, list], str]
 MAX_PLANS = 4
@@ -268,6 +268,26 @@ class Studio:
         except (ValueError, RuntimeError) as err:
             raise StudioError(str(err)) from None
         return {**result, "pictures": pictures, "text": retention_doctor.spoken(result)}
+
+    def new_shots(self, video: str, *, piece: str | None = None, moments: list[dict] | None = None, original_prompt: str = "", out: str = "repair", folder: str | None = None) -> dict:
+        """Start picture, end picture and prompt for each weak moment, and one prompt for the whole video. piece takes the moments that retention() found."""
+        def ask(system, prompt, images):
+            return self._call(self.eyes, system, prompt, images), {}
+        try:
+            chosen = moments or shot_surgery.moments_of(piece or "", retention_doctor.RetentionLog(folder) if folder else None)
+            result, pictures = shot_surgery.prepare(video, chosen, out, original_prompt, ask)
+        except (ValueError, RuntimeError) as err:
+            raise StudioError(str(err)) from None
+        return {**result, "pictures": pictures, "text": shot_surgery.kit_text(result)}
+
+    @staticmethod
+    def put_in(video: str, edits: list[dict], *, sound: str = "keep", out: str | None = None) -> dict:
+        """Put new shots into the original, or cut stretches out (an edit without a clip). The original voice runs on unless sound='new'."""
+        try:
+            result, pictures = shot_surgery.join(video, edits, out, sound)
+        except (ValueError, RuntimeError) as err:
+            raise StudioError(str(err)) from None
+        return {**result, "pictures": pictures, "text": shot_surgery.join_text(result)}
 
     def plan(self, state: dict) -> dict:
         """Agent A. Its blueprint has to pass the same gate as in the MCP server."""

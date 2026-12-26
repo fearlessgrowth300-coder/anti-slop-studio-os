@@ -111,7 +111,7 @@ def _command_topic(command: str) -> str | None:
 
 
 OWN_TOOLS = {"start_studio_pipeline", "start_new_studio_session", "check_tool_unlock_status", "get_review_result", "gate_1_human_psychology",
-             "log_post_publish_feedback", "save_creator_brand", "choose_direction", "look_up_experience", "test_opening_lines", "record_taste", "retention_doctor", "gate_2_load_veteran_vault", "gate_3_lock_blueprint", "gate_4_sensory_sandbox", "gate_5_ruthless_critic"}
+             "log_post_publish_feedback", "save_creator_brand", "choose_direction", "look_up_experience", "test_opening_lines", "record_taste", "retention_doctor", "prepare_new_shots", "put_new_shots_in", "gate_2_load_veteran_vault", "gate_3_lock_blueprint", "gate_4_sensory_sandbox", "gate_5_ruthless_critic"}
 
 
 def tool_topic(tool: str, args: dict, job: dict | None) -> str | None:
@@ -167,10 +167,13 @@ def check(tool: str, args: dict | None = None, topic: str | None = None) -> tupl
         topic = "motion_graphics"  # the same tools make both
     if topic not in job["topics"]:
         return False, (f"LOCKED: the open job covers {', '.join(job['topics'])}, not {topic}. Load its vault with gate_2_load_veteran_vault, then "
-                       "lock a new blueprint that includes {topic}.")
+                       f"lock a new blueprint that includes {topic}.")
     if job["stage"] not in OPEN_STAGES:
         return False, (f"LOCKED at gate {job.get('gate', 0)} of 5: job {job['id']} has no approved blueprint. Finish gates 1, 2 and 3. "
                        "Do not look for another way to make this.")
+    if job.get("relock"):
+        return False, ("LOCKED: real viewers left during this version, so its plan has to change first. Change the flagged steps and lock the "
+                       "blueprint again with gate_3_lock_blueprint.")
     return True, "blueprint approved"
 
 

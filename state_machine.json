@@ -1,6 +1,6 @@
 {
   "name": "anti-slop-studio-os",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "purpose": "The order of work for every message. A state may only be left through one of its exits.",
   "laws": {
     "why_gate": "Every cut, object and paragraph has its own specific human_reason. Anything made without one is rejected.",
@@ -319,6 +319,8 @@
       "gate_name": "The retention doctor",
       "do": "Find the seconds where people left faster than normal. Look at the video a few seconds before each one, name the cause, and fix that. A curve always falls, so the aim is no cliffs and a line above the user's own usual one.",
       "run_if_possible": "python feedback_loop/retention_doctor.py VIDEO --curve GRAPH --transcript WORDS --views N --out DIR",
+      "repair": "Keep the rest of the video. Cut the weak stretch out, or replace it with one new shot of the same length: python feedback_loop/shot_surgery.py prepare VIDEO --moment FROM-TO --out DIR, then join VIDEO --replace FROM-TO=CLIP.",
+      "few_views": "With fewer than 100 views, look at the one or two weakest moments and call it a guess.",
       "never": "Make up points of a graph, or promise a flat line.",
       "exits": [
         {
